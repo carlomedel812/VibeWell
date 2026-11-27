@@ -99,7 +99,7 @@
                   <div class="cc-person-top">
                     <span class="cc-gem"><img [src]="p.arch.imageUrl | gdriveImg" [alt]="p.arch.name" /></span>
                     <div>
-                      <div class="cc-person-name">{{ fullName(p.employee) }}</div>
+                      <div class="cc-person-name">{{ displayName(p.employee) }}</div>
                       <div class="cc-person-arch">{{ p.arch.name }}</div>
                       <div class="cc-person-stone">{{ stoneStr(p.arch) }}</div>
                     </div>
@@ -131,7 +131,7 @@
               <select class="cc-select" [(ngModel)]="focusId">
                 <option value="">Choose a person…</option>
                 @for (p of participants; track p.employee.id) {
-                  <option [value]="p.employee.id">{{ fullName(p.employee) }} — {{ p.arch.name }}</option>
+                  <option [value]="p.employee.id">{{ displayName(p.employee) }} — {{ p.arch.name }}</option>
                 }
               </select>
               @if (focus) {
@@ -140,7 +140,7 @@
                     <div class="cc-rank" [ngClass]="'edge-' + r.band">
                       <span class="cc-gem sm"><img [src]="r.p.arch.imageUrl | gdriveImg" [alt]="r.p.arch.name" /></span>
                       <div class="cc-rank-main">
-                        <div class="cc-rank-name">{{ fullName(r.p.employee) }}</div>
+                        <div class="cc-rank-name">{{ displayName(r.p.employee) }}</div>
                         <div class="cc-rank-reason">{{ r.reason }}</div>
                       </div>
                       <span class="cc-badge" [ngClass]="'b-' + r.band">{{ label(r.band) }}</span>
@@ -164,7 +164,7 @@
                       @for (col of participants; track col.employee.id) {
                         <th class="cc-colhead">
                           <span class="cc-gem sm"><img [src]="col.arch.imageUrl | gdriveImg" [alt]="col.arch.name" /></span>
-                          <span class="cc-col-name">{{ fullName(col.employee) }}</span>
+                          <span class="cc-col-name">{{ displayName(col.employee) }}</span>
                         </th>
                       }
                     </tr>
@@ -174,7 +174,7 @@
                       <tr>
                         <th class="cc-rowhead">
                           <span class="cc-gem sm"><img [src]="row.arch.imageUrl | gdriveImg" [alt]="row.arch.name" /></span>
-                          <span class="cc-row-name">{{ fullName(row.employee) }}</span>
+                          <span class="cc-row-name">{{ displayName(row.employee) }}</span>
                         </th>
                         @for (col of participants; track col.employee.id) {
                           @if (row.employee.id === col.employee.id) {

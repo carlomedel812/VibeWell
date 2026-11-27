@@ -176,6 +176,36 @@
         }
       </section>
 
+      <!-- Owner as participant: take tests yourself -->
+      <section class="cd-card">
+        <h2 class="cd-h2">Your tests</h2>
+        <p class="cd-muted">Take any test yourself — your results are included when you compare your team.</p>
+        @if (myTests.length === 0) {
+          <p class="cd-muted">No tests are available to take right now.</p>
+        } @else {
+          <div class="cd-mytests">
+            @for (t of myTests; track t.assessment.id) {
+              <div class="cd-mytest">
+                <div class="cd-mytest-info">
+                  <span class="cd-mytest-title">{{ t.assessment.title }}</span>
+                  <span class="cd-mytest-status" [ngClass]="t.status">{{ selfStatusLabel(t.status) }}</span>
+                </div>
+                @if (t.status === 'completed') {
+                  <button class="cd-mytest-btn ghost" (click)="viewMyResult(t.assessment.id!)">
+                    <ion-icon name="open-outline"></ion-icon> View result
+                  </button>
+                } @else {
+                  <button class="cd-mytest-btn" (click)="takeTest(t.assessment.id!)">
+                    <ion-icon [name]="t.status === 'resume' ? 'time-outline' : 'sparkles-outline'"></ion-icon>
+                    {{ t.status === 'resume' ? 'Resume' : 'Start' }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+
     }
   </div>
 </ion-content>

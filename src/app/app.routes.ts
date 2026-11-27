@@ -98,7 +98,7 @@ export const routes: Routes = [
       },
       {
         path: 'assessment/:id',
-        data: { roles: [UserRole.ADMIN, UserRole.USER] },
+        data: { roles: [UserRole.ADMIN, UserRole.USER, UserRole.OWNER] },
         loadComponent: () =>
           import('../pages/assessment/assessment.component').then(
             (m) => m.AssessmentComponent,

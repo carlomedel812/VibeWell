@@ -8,11 +8,12 @@ import {
   IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline } from 'ionicons/icons';
+import { copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline, sparklesOutline, timeOutline } from 'ionicons/icons';
 
 import { ICompanyModel } from '../../core/model/company-model';
 import { IUserModel } from '../../core/model/user-model';
 import { IAssessmentModel } from '../../core/model/assessment-model';
+import { IAssessmentAnswerModel } from '../../core/model/assessment-answer-model';
 import { IAssessmentAssignmentModel } from '../../core/model/assessment-assignment-model';
 import { AssignmentStatus } from '../../core/enum/assignment-status';
 import { CompanyRepository } from '../../core/repository/company-repository';
@@ -33,6 +34,11 @@ interface RosterItem {
 interface RosterRow {
   employee: IUserModel;
   items: RosterItem[];
+}
+type SelfTestState = 'new' | 'resume' | 'completed';
+interface SelfTestCard {
+  assessment: IAssessmentModel;
+  status: SelfTestState;
 }
 
 @Component({
@@ -63,6 +69,7 @@ export class CompanyDashboardComponent implements OnInit {
   assessments: IAssessmentModel[] = [];
   assignments: IAssessmentAssignmentModel[] = [];
   roster: RosterRow[] = [];
+  myTests: SelfTestCard[] = [];
 
   loading = true;
   loadError = '';
@@ -81,7 +88,7 @@ export class CompanyDashboardComponent implements OnInit {
   savingName = false;
 
   constructor() {
-    addIcons({ copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline });
+    addIcons({ copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline, sparklesOutline, timeOutline });
   }
 
   ngOnInit(): void {
@@ -99,18 +106,20 @@ export class CompanyDashboardComponent implements OnInit {
       this.company = companies[0] ?? null;
       if (!this.company?.id) { this.loadError = 'No company found for this owner.'; this.loading = false; return; }
 
-      const [employees, assessments, assignments] = await Promise.all([
+      const [employees, assessments, assignments, myAnswers] = await Promise.all([
         firstValueFrom(this.userRepo.getUsersByCompanyId(this.company.id)),
         firstValueFrom(this.assessmentRepo.getEnabledAssessments()),
         firstValueFrom(this.assignmentRepo.getAssignmentsByCompany(this.company.id)),
+        firstValueFrom(this.answerRepo.getAssessmentAnswersByUserId(uid)),
       ]);
 
-      // employees only (exclude the owner themselves)
+      // employees only (exclude the owner themselves — the owner takes tests via "Your tests")
       this.employees = employees
         .filter((e) => e.id !== uid)
         .sort((a, b) => (a.firstName || '').localeCompare(b.firstName || ''));
       this.assessments = assessments;
       this.assignments = assignments;
+      this.buildMyTests(myAnswers);
 
       await this.buildRoster();
       this.loading = false;
@@ -139,6 +148,32 @@ export class CompanyDashboardComponent implements OnInit {
       rows.push({ employee, items });
     }
     this.roster = rows;
+  }
+
+  // ----- Owner's own tests (owner as participant) -----
+  private buildMyTests(answers: IAssessmentAnswerModel[]): void {
+    // Keep the most telling answer per assessment (a completed one wins over an in-progress one).
+    const latest = new Map<string, IAssessmentAnswerModel>();
+    for (const ans of answers) {
+      const existing = latest.get(ans.assessmentId);
+      if (!existing || (ans.completed && !existing.completed)) latest.set(ans.assessmentId, ans);
+    }
+    this.myTests = this.assessments.map((assessment) => {
+      const ans = assessment.id ? latest.get(assessment.id) : undefined;
+      const status: SelfTestState = ans?.completed ? 'completed' : ans ? 'resume' : 'new';
+      return { assessment, status };
+    });
+  }
+
+  takeTest(assessmentId: string): void {
+    this.router.navigate(['/home/assessment', assessmentId]);
+  }
+  viewMyResult(assessmentId: string): void {
+    const uid = this.tokenStorage.getCurrentUserUid();
+    this.router.navigate(['/home/assessment-result', assessmentId], uid ? { queryParams: { userId: uid } } : {});
+  }
+  selfStatusLabel(s: SelfTestState): string {
+    return s === 'completed' ? 'Completed' : s === 'resume' ? 'In progress' : 'Not started';
   }
 
   // ----- Join code -----

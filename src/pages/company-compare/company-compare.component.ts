@@ -103,8 +103,9 @@ export class CompanyCompareComponent implements OnInit {
 
     this.computing = true;
     try {
+      // Include everyone on the company — the owner is a participant too (shown as "You").
       const employees = (await firstValueFrom(this.userRepo.getUsersByCompanyId(this.companyId)))
-        .filter((e) => e.id && e.id !== this.tokenStorage.getCurrentUserUid());
+        .filter((e) => !!e.id);
 
       // Fast path: load denormalized summaries in ONE query; fall back to the per-employee
       // answer→outcome→archetype chain only for employees who don't have a summary yet.
@@ -250,4 +251,9 @@ export class CompanyCompareComponent implements OnInit {
 
   stoneStr(a: ArchLite): string { return this.match.stoneStr(a); }
   fullName(u: IUserModel): string { return displayFullName(u.firstName, u.lastName, u.email); }
+  /** Visible label — marks the signed-in owner as "You". (CSV export keeps the plain name.) */
+  displayName(u: IUserModel): string {
+    const name = this.fullName(u);
+    return u.id && u.id === this.tokenStorage.getCurrentUserUid() ? `${name} (You)` : name;
+  }
 }
