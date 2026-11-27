@@ -121,12 +121,28 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---------- generated outcomes ----------
-    // Generated client-side by the taker; contains references + percentiles.
-    // Pragmatic: any signed-in user may read/write. (Tighten later by resolving the
-    // linked answer's owner if stricter isolation is needed.)
+    // ---------- generated outcomes (archetype refs + percentiles) ----------
+    // The doc carries no userId of its own — ownership is resolved through the linked
+    // answer (assessment-answers/{assessmentAnswerId}.userId). Scoped like answers:
+    // the taker (answer owner), that company's owner, or an admin. Existing outcomes
+    // need no backfill since they already carry assessmentAnswerId.
     match /assessment-outcomes/{id} {
-      allow read, create, update: if signedIn();
+      // The userId of the answer this outcome was generated from ('' if the answer is gone).
+      function answererOf(answerId) {
+        return exists(/databases/$(database)/documents/assessment-answers/$(answerId))
+          ? get(/databases/$(database)/documents/assessment-answers/$(answerId)).data.userId
+          : '';
+      }
+      allow read: if signedIn() && (
+        isAdmin()
+        || answererOf(resource.data.assessmentAnswerId) == uid()
+        || iOwnAnswerer(answererOf(resource.data.assessmentAnswerId))
+      );
+      // Only the taker (owner of the referenced answer) or an admin may write an outcome.
+      allow create, update: if signedIn() && (
+        isAdmin()
+        || answererOf(request.resource.data.assessmentAnswerId) == uid()
+      );
       allow delete: if isAdmin();
     }
 
