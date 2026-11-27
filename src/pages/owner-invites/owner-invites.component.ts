@@ -7,7 +7,7 @@ import {
   IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { addOutline, copyOutline, checkmarkOutline, trashOutline, linkOutline } from 'ionicons/icons';
+import { addOutline, copyOutline, checkmarkOutline, trashOutline, linkOutline, mailOpenOutline } from 'ionicons/icons';
 
 import { IOwnerInviteModel } from '../../core/model/owner-invite-model';
 import { OwnerInviteRepository } from '../../core/repository/owner-invite-repository';
@@ -38,7 +38,7 @@ export class OwnerInvitesComponent implements OnInit {
   copiedCode = '';
 
   ngOnInit(): void {
-    addIcons({ addOutline, copyOutline, checkmarkOutline, trashOutline, linkOutline });
+    addIcons({ addOutline, copyOutline, checkmarkOutline, trashOutline, linkOutline, mailOpenOutline });
     this.load();
   }
 

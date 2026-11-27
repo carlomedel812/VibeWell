@@ -31,36 +31,69 @@
 
       <!-- Header + invite -->
       <header class="cd-head">
-        <div>
-          <div class="cd-kicker">Company Dashboard</div>
-          @if (!editingName) {
-            <h1 class="cd-title">
-              {{ company?.name }}
-              <button class="cd-name-edit" (click)="startEditName()" title="Rename company"><ion-icon name="create-outline"></ion-icon></button>
-            </h1>
-          } @else {
-            <div class="cd-name-editrow">
-              <input class="cd-name-input" [(ngModel)]="nameDraft" (keyup.enter)="saveName()" />
-              <button class="cd-icon-btn" (click)="saveName()" [disabled]="savingName" title="Save"><ion-icon name="checkmark-outline"></ion-icon></button>
-              <button class="cd-icon-btn" (click)="cancelEditName()" title="Cancel"><ion-icon name="close-outline"></ion-icon></button>
-            </div>
-          }
-          <p class="cd-sub">Invite your team with the join code, assign tests, and track who's completed them.</p>
-        </div>
-        <div class="cd-invite">
-          <div class="cd-invite-label">Join code</div>
-          <div class="cd-code-row">
-            <span class="cd-code">{{ company?.joinCode }}</span>
-            <button class="cd-icon-btn" (click)="copyCode()" title="Copy code">
-              <ion-icon [name]="codeCopied ? 'checkmark-outline' : 'copy-outline'"></ion-icon>
-            </button>
-            <button class="cd-icon-btn" (click)="regenerateCode()" [disabled]="regenerating" title="Generate a new code">
-              <ion-icon name="refresh-outline"></ion-icon>
-            </button>
+        <div class="cd-head-main">
+          <div class="cd-head-icon"><ion-icon name="business-outline"></ion-icon></div>
+          <div>
+            <div class="cd-kicker">Company Dashboard</div>
+            @if (!editingName) {
+              <h1 class="cd-title">
+                {{ company?.name }}
+                <button class="cd-name-edit" (click)="startEditName()" title="Rename company"><ion-icon name="create-outline"></ion-icon></button>
+              </h1>
+            } @else {
+              <div class="cd-name-editrow">
+                <input class="cd-name-input" [(ngModel)]="nameDraft" (keyup.enter)="saveName()" />
+                <button class="cd-icon-btn" (click)="saveName()" [disabled]="savingName" title="Save"><ion-icon name="checkmark-outline"></ion-icon></button>
+                <button class="cd-icon-btn" (click)="cancelEditName()" title="Cancel"><ion-icon name="close-outline"></ion-icon></button>
+              </div>
+            }
+            <p class="cd-sub">Invite your team with the join code, assign tests, and track who's completed them.</p>
           </div>
-          <div class="cd-invite-hint">Share this code — teammates enter it when they sign up.</div>
         </div>
+        @if (employees.length > 0) {
+          <div class="cd-invite">
+            <div class="cd-invite-label">Join code</div>
+            <div class="cd-code-row">
+              <span class="cd-code">{{ company?.joinCode }}</span>
+              <button class="cd-icon-btn" (click)="copyCode()" title="Copy code">
+                <ion-icon [name]="codeCopied ? 'checkmark-outline' : 'copy-outline'"></ion-icon>
+              </button>
+              <button class="cd-icon-btn" (click)="regenerateCode()" [disabled]="regenerating" title="Generate a new code">
+                <ion-icon name="refresh-outline"></ion-icon>
+              </button>
+            </div>
+            <div class="cd-invite-hint">Share this code — teammates enter it when they sign up.</div>
+          </div>
+        }
       </header>
+
+      <!-- First-run: get started -->
+      @if (employees.length === 0) {
+        <section class="cd-getstarted">
+          <h2 class="cd-gs-title">Let's get your team started</h2>
+          <p class="cd-gs-sub">Share your join code so teammates can sign up — then assign a test and compare results.</p>
+          <div class="cd-gs-code">
+            <div class="cd-gs-code-box">
+              <div class="cd-gs-code-label">Your join code</div>
+              <span class="cd-gs-code-val">{{ company?.joinCode }}</span>
+            </div>
+            <div class="cd-gs-code-actions">
+              <button class="cd-gs-copy" (click)="copyCode()">
+                <ion-icon [name]="codeCopied ? 'checkmark-outline' : 'copy-outline'"></ion-icon>
+                {{ codeCopied ? 'Copied' : 'Copy code' }}
+              </button>
+              <button class="cd-icon-btn" (click)="regenerateCode()" [disabled]="regenerating" title="Generate a new code">
+                <ion-icon name="refresh-outline"></ion-icon>
+              </button>
+            </div>
+          </div>
+          <ol class="cd-gs-steps">
+            <li><span>1</span> Share this code with your team</li>
+            <li><span>2</span> Assign them a test below</li>
+            <li><span>3</span> Compare results in <b>Compare Team</b></li>
+          </ol>
+        </section>
+      }
 
       <!-- Assign -->
       <section class="cd-card">

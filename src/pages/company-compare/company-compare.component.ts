@@ -6,9 +6,10 @@ import {
   IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { downloadOutline } from 'ionicons/icons';
+import { downloadOutline, peopleOutline } from 'ionicons/icons';
 
 import { IUserModel } from '../../core/model/user-model';
+import { displayFullName } from '../../core/utils/string.util';
 import { IAssessmentModel } from '../../core/model/assessment-model';
 import {
   ITraitListOutcomeModel as ITraitListLayerOutcome,
@@ -72,7 +73,7 @@ export class CompanyCompareComponent implements OnInit {
   cellReason = '';
   focusId = '';            // "best teammates for" selection
 
-  constructor() { addIcons({ downloadOutline }); }
+  constructor() { addIcons({ downloadOutline, peopleOutline }); }
 
   ngOnInit(): void { this.init(); }
 
@@ -248,6 +249,5 @@ export class CompanyCompareComponent implements OnInit {
   }
 
   stoneStr(a: ArchLite): string { return this.match.stoneStr(a); }
-  fullName(u: IUserModel): string { return `${this.cap(u.firstName)} ${this.cap(u.lastName)}`.trim() || u.email; }
-  private cap(s?: string): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+  fullName(u: IUserModel): string { return displayFullName(u.firstName, u.lastName, u.email); }
 }

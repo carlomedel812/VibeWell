@@ -28,9 +28,14 @@
     } @else {
 
       <header class="cc-head">
-        <div class="cc-kicker">Compare Team</div>
-        <h1 class="cc-title">How your team fits together</h1>
-        <p class="cc-sub">Pick a test to see each employee's archetype and the client↔assistant compatibility between everyone who's completed it.</p>
+        <div class="cc-head-top">
+          <div class="cc-head-icon"><ion-icon name="people-outline"></ion-icon></div>
+          <div>
+            <div class="cc-kicker">Compare Team</div>
+            <h1 class="cc-title">How your team fits together</h1>
+            <p class="cc-sub">Pick a test to see each employee's archetype and the client↔assistant compatibility between everyone who's completed it.</p>
+          </div>
+        </div>
         <div class="cc-controls">
           <select class="cc-select" [(ngModel)]="selectedAssessmentId" (ngModelChange)="onAssessmentChange()">
             <option value="">Choose a completed test…</option>

@@ -8,7 +8,7 @@ import {
   IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline } from 'ionicons/icons';
+import { copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline } from 'ionicons/icons';
 
 import { ICompanyModel } from '../../core/model/company-model';
 import { IUserModel } from '../../core/model/user-model';
@@ -23,6 +23,7 @@ import { AssessmentAssignmentRepository } from '../../core/repository/assessment
 import { CompanyService } from '../../core/service/company.service';
 import { TokenStorageService } from '../../core/service/token-storage.service';
 import { EmailVerifyBannerComponent } from '../shared/email-verify-banner/email-verify-banner.component';
+import { displayFullName } from '../../core/utils/string.util';
 
 interface RosterItem {
   assignment: IAssessmentAssignmentModel;
@@ -80,7 +81,7 @@ export class CompanyDashboardComponent implements OnInit {
   savingName = false;
 
   constructor() {
-    addIcons({ copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline });
+    addIcons({ copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline });
   }
 
   ngOnInit(): void {
@@ -258,7 +259,6 @@ export class CompanyDashboardComponent implements OnInit {
       : 'assigned';
   }
   fullName(u: IUserModel): string {
-    return `${this.cap(u.firstName)} ${this.cap(u.lastName)}`.trim() || u.email;
+    return displayFullName(u.firstName, u.lastName, u.email);
   }
-  private cap(s?: string): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
 }
