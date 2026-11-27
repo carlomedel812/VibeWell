@@ -4,7 +4,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { IonSplitPane, IonMenu, IonContent, IonMenuToggle, IonIcon, IonRouterOutlet } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { gridOutline, clipboardOutline, personOutline, logOutOutline, shieldCheckmarkOutline, peopleOutline, diamondOutline } from 'ionicons/icons';
+import { gridOutline, clipboardOutline, personOutline, logOutOutline, shieldCheckmarkOutline, peopleOutline, diamondOutline, businessOutline, gitCompareOutline, mailOpenOutline } from 'ionicons/icons';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TokenStorageService } from '../../core/service/token-storage.service';
 import { UserRepository } from '../../core/repository/user-repository';
@@ -45,8 +45,15 @@ export class HomeComponent implements ViewWillEnter, OnInit {
   private readonly adminRolePages = [
     { title: 'Dashboard',       url: '/home/dashboard',            icon: 'grid-outline' },
     { title: 'Manage Assessment', url: '/home/manage-assessment',  icon: 'clipboard-outline' },
+    { title: 'Owner Invites',   url: '/home/owner-invites',        icon: 'mail-open-outline' },
     { title: 'Matching Guide',  url: '/home/matching-guide',       icon: 'diamond-outline' },
     { title: 'Users',           url: '/home/users-management',     icon: 'people-outline' },
+    { title: 'Profile',         url: '/home/profile',              icon: 'person-outline' },
+  ];
+
+  private readonly ownerRolePages = [
+    { title: 'Company',         url: '/home/company-dashboard',    icon: 'business-outline' },
+    { title: 'Compare Team',    url: '/home/company-compare',      icon: 'git-compare-outline' },
     { title: 'Profile',         url: '/home/profile',              icon: 'person-outline' },
   ];
 
@@ -55,7 +62,7 @@ export class HomeComponent implements ViewWillEnter, OnInit {
     private readonly tokenStorageService: TokenStorageService,
     private readonly auth: Auth,
   ) {
-    addIcons({ gridOutline, shieldCheckmarkOutline, clipboardOutline, personOutline, peopleOutline, logOutOutline, diamondOutline });
+    addIcons({ gridOutline, shieldCheckmarkOutline, clipboardOutline, personOutline, peopleOutline, logOutOutline, diamondOutline, businessOutline, gitCompareOutline, mailOpenOutline });
   }
 
   ngOnInit(): void {
@@ -78,6 +85,8 @@ export class HomeComponent implements ViewWillEnter, OnInit {
 
       if (user.role === UserRole.ADMIN) {
         this.appPages = this.adminRolePages;
+      } else if (user.role === UserRole.OWNER) {
+        this.appPages = this.ownerRolePages;
       } else {
         this.appPages = this.userRolePages;
       }

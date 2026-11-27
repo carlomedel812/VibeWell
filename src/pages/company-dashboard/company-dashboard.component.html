@@ -1,0 +1,146 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title class="menu-title">
+      <div class="toolbar-brand">
+        <img src="assets/icon/ic-ogmentorid-logo.png" alt="OpenKeyID" class="toolbar-brand-logo" width="26" height="26" />
+        <span class="toolbar-brand-name">OpenKeyID</span>
+      </div>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="company-dash">
+
+    @if (loading) {
+      <div class="vw-loading-state">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p class="vw-loading-text">Loading your company…</p>
+      </div>
+    } @else if (loadError) {
+      <div class="vw-empty-state">
+        <h3 class="vw-empty-title">Something went wrong</h3>
+        <p class="vw-empty-text">{{ loadError }}</p>
+      </div>
+    } @else {
+
+      <!-- Header + invite -->
+      <header class="cd-head">
+        <div>
+          <div class="cd-kicker">Company Dashboard</div>
+          @if (!editingName) {
+            <h1 class="cd-title">
+              {{ company?.name }}
+              <button class="cd-name-edit" (click)="startEditName()" title="Rename company"><ion-icon name="create-outline"></ion-icon></button>
+            </h1>
+          } @else {
+            <div class="cd-name-editrow">
+              <input class="cd-name-input" [(ngModel)]="nameDraft" (keyup.enter)="saveName()" />
+              <button class="cd-icon-btn" (click)="saveName()" [disabled]="savingName" title="Save"><ion-icon name="checkmark-outline"></ion-icon></button>
+              <button class="cd-icon-btn" (click)="cancelEditName()" title="Cancel"><ion-icon name="close-outline"></ion-icon></button>
+            </div>
+          }
+          <p class="cd-sub">Invite your team with the join code, assign tests, and track who's completed them.</p>
+        </div>
+        <div class="cd-invite">
+          <div class="cd-invite-label">Join code</div>
+          <div class="cd-code-row">
+            <span class="cd-code">{{ company?.joinCode }}</span>
+            <button class="cd-icon-btn" (click)="copyCode()" title="Copy code">
+              <ion-icon [name]="codeCopied ? 'checkmark-outline' : 'copy-outline'"></ion-icon>
+            </button>
+            <button class="cd-icon-btn" (click)="regenerateCode()" [disabled]="regenerating" title="Generate a new code">
+              <ion-icon name="refresh-outline"></ion-icon>
+            </button>
+          </div>
+          <div class="cd-invite-hint">Share this code — teammates enter it when they sign up.</div>
+        </div>
+      </header>
+
+      <!-- Assign -->
+      <section class="cd-card">
+        <h2 class="cd-h2">Assign a test</h2>
+        @if (employees.length === 0) {
+          <p class="cd-muted">No employees yet. Share your join code above to get your team in.</p>
+        } @else if (assessments.length === 0) {
+          <p class="cd-muted">No tests are available to assign yet.</p>
+        } @else {
+          <div class="cd-assign">
+            <select class="cd-select" [(ngModel)]="selectedAssessmentId">
+              <option value="">Choose a test…</option>
+              @for (a of assessments; track a.id) {
+                <option [value]="a.id">{{ a.title }}</option>
+              }
+            </select>
+
+            <div class="cd-emp-pick">
+              <label class="cd-emp-all">
+                <input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" />
+                <span>Select all ({{ employees.length }})</span>
+              </label>
+              <div class="cd-emp-list">
+                @for (e of employees; track e.id) {
+                  <label class="cd-emp" [class.dim]="!!selectedAssessmentId && isAssignedAlready(e.id!, selectedAssessmentId)">
+                    <input type="checkbox" [checked]="selectedEmployeeIds.has(e.id!)" (change)="toggleEmployee(e.id!)" />
+                    <span class="cd-emp-name">{{ fullName(e) }}</span>
+                    @if (!!selectedAssessmentId && isAssignedAlready(e.id!, selectedAssessmentId)) {
+                      <span class="cd-emp-tag">already assigned</span>
+                    }
+                  </label>
+                }
+              </div>
+            </div>
+
+            <button class="cd-assign-btn" [disabled]="!canAssign()" (click)="assign()">
+              @if (assigning) { <ion-spinner name="crescent"></ion-spinner> }
+              @else { <ion-icon name="add-outline"></ion-icon> Assign test }
+            </button>
+            @if (assignMessage) { <p class="cd-assign-msg">{{ assignMessage }}</p> }
+          </div>
+        }
+      </section>
+
+      <!-- Roster -->
+      <section class="cd-card">
+        <h2 class="cd-h2">Team roster</h2>
+        @if (roster.length === 0) {
+          <p class="cd-muted">Your employees will appear here once they join with your code.</p>
+        } @else {
+          <div class="cd-roster">
+            @for (row of roster; track row.employee.id) {
+              <div class="cd-row">
+                <div class="cd-emp-cell">
+                  <div class="cd-avatar">{{ (row.employee.firstName || row.employee.email).charAt(0).toUpperCase() }}</div>
+                  <div>
+                    <div class="cd-emp-fullname">{{ fullName(row.employee) }}</div>
+                    <div class="cd-emp-email">{{ row.employee.email }}</div>
+                  </div>
+                </div>
+                <div class="cd-tests">
+                  @if (row.items.length === 0) {
+                    <span class="cd-no-tests">No tests assigned</span>
+                  } @else {
+                    @for (it of row.items; track it.assignment.id) {
+                      <span class="cd-test-chip">
+                        {{ it.assessmentTitle }}
+                        <span class="cd-status" [ngClass]="statusClass(it.status)">{{ statusLabel(it.status) }}</span>
+                        @if (it.status === AssignmentStatus.COMPLETED) {
+                          <button class="cd-chip-btn" (click)="viewResult(row.employee.id!, it.assignment.assessmentId)" title="View result"><ion-icon name="open-outline"></ion-icon></button>
+                        }
+                        <button class="cd-chip-btn danger" (click)="unassign(it)" title="Remove assignment"><ion-icon name="close-outline"></ion-icon></button>
+                      </span>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+    }
+  </div>
+</ion-content>

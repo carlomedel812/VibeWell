@@ -11,4 +11,6 @@ export interface IUserModel extends IFirestoreDocumentModel {
     isActive: boolean;
     role: UserRole;
     acceptedTermsAndPrivacyAgreement: boolean;
+    /** Company the user belongs to (owner's own company, or the company an employee joined). Null/absent for standalone/personal accounts. */
+    companyId?: string | null;
 }

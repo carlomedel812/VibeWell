@@ -1,0 +1,262 @@
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import {
+  IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
+} from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline } from 'ionicons/icons';
+
+import { ICompanyModel } from '../../core/model/company-model';
+import { IUserModel } from '../../core/model/user-model';
+import { IAssessmentModel } from '../../core/model/assessment-model';
+import { IAssessmentAssignmentModel } from '../../core/model/assessment-assignment-model';
+import { AssignmentStatus } from '../../core/enum/assignment-status';
+import { CompanyRepository } from '../../core/repository/company-repository';
+import { UserRepository } from '../../core/repository/user-repository';
+import { AssessmentRepository } from '../../core/repository/assessment-repository';
+import { AssessmentAnswerRepository } from '../../core/repository/assessment-answer-repository';
+import { AssessmentAssignmentRepository } from '../../core/repository/assessment-assignment-repository';
+import { CompanyService } from '../../core/service/company.service';
+import { TokenStorageService } from '../../core/service/token-storage.service';
+
+interface RosterItem {
+  assignment: IAssessmentAssignmentModel;
+  assessmentTitle: string;
+  status: AssignmentStatus;
+}
+interface RosterRow {
+  employee: IUserModel;
+  items: RosterItem[];
+}
+
+@Component({
+  selector: 'app-company-dashboard',
+  standalone: true,
+  templateUrl: './company-dashboard.component.html',
+  imports: [
+    CommonModule, FormsModule,
+    IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
+  ],
+})
+export class CompanyDashboardComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly companyRepo = inject(CompanyRepository);
+  private readonly userRepo = inject(UserRepository);
+  private readonly assessmentRepo = inject(AssessmentRepository);
+  private readonly answerRepo = inject(AssessmentAnswerRepository);
+  private readonly assignmentRepo = inject(AssessmentAssignmentRepository);
+  private readonly companyService = inject(CompanyService);
+  private readonly tokenStorage = inject(TokenStorageService);
+  private readonly router = inject(Router);
+
+  readonly AssignmentStatus = AssignmentStatus;
+
+  company: ICompanyModel | null = null;
+  employees: IUserModel[] = [];
+  assessments: IAssessmentModel[] = [];
+  assignments: IAssessmentAssignmentModel[] = [];
+  roster: RosterRow[] = [];
+
+  loading = true;
+  loadError = '';
+  codeCopied = false;
+  regenerating = false;
+
+  // assign panel
+  selectedAssessmentId = '';
+  selectedEmployeeIds = new Set<string>();
+  assigning = false;
+  assignMessage = '';
+
+  // rename
+  editingName = false;
+  nameDraft = '';
+  savingName = false;
+
+  constructor() {
+    addIcons({ copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline });
+  }
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  private async load(): Promise<void> {
+    this.loading = true;
+    this.loadError = '';
+    try {
+      const uid = this.tokenStorage.getCurrentUserUid();
+      if (!uid) { this.loadError = 'Not signed in.'; this.loading = false; return; }
+
+      const companies = await firstValueFrom(this.companyRepo.getCompaniesByOwner(uid));
+      this.company = companies[0] ?? null;
+      if (!this.company?.id) { this.loadError = 'No company found for this owner.'; this.loading = false; return; }
+
+      const [employees, assessments, assignments] = await Promise.all([
+        firstValueFrom(this.userRepo.getUsersByCompanyId(this.company.id)),
+        firstValueFrom(this.assessmentRepo.getEnabledAssessments()),
+        firstValueFrom(this.assignmentRepo.getAssignmentsByCompany(this.company.id)),
+      ]);
+
+      // employees only (exclude the owner themselves)
+      this.employees = employees
+        .filter((e) => e.id !== uid)
+        .sort((a, b) => (a.firstName || '').localeCompare(b.firstName || ''));
+      this.assessments = assessments;
+      this.assignments = assignments;
+
+      await this.buildRoster();
+      this.loading = false;
+    } catch {
+      this.loadError = 'Failed to load the company dashboard.';
+      this.loading = false;
+    }
+  }
+
+  private async buildRoster(): Promise<void> {
+    const titleOf = (id: string) => this.assessments.find((a) => a.id === id)?.title ?? 'Assessment';
+    const rows: RosterRow[] = [];
+    for (const employee of this.employees) {
+      const answers = await firstValueFrom(this.answerRepo.getAssessmentAnswersByUserId(employee.id!));
+      const answerByAssessment = new Map(answers.map((ans) => [ans.assessmentId, ans]));
+      const items = this.assignments
+        .filter((asg) => asg.employeeId === employee.id)
+        .map((asg) => {
+          const ans = answerByAssessment.get(asg.assessmentId);
+          const status = ans?.completed ? AssignmentStatus.COMPLETED
+            : ans ? AssignmentStatus.IN_PROGRESS
+            : AssignmentStatus.ASSIGNED;
+          return { assignment: asg, assessmentTitle: titleOf(asg.assessmentId), status };
+        })
+        .sort((a, b) => a.assessmentTitle.localeCompare(b.assessmentTitle));
+      rows.push({ employee, items });
+    }
+    this.roster = rows;
+  }
+
+  // ----- Join code -----
+  async copyCode(): Promise<void> {
+    if (!this.company?.joinCode) return;
+    try { await navigator.clipboard.writeText(this.company.joinCode); this.codeCopied = true; setTimeout(() => (this.codeCopied = false), 1800); } catch { /* ignore */ }
+  }
+  async regenerateCode(): Promise<void> {
+    if (!this.company?.id) return;
+    this.regenerating = true;
+    try {
+      const next = await this.companyService.regenerateJoinCode(this.company.id, this.company.name, this.company.joinCode);
+      this.company = { ...this.company, joinCode: next };
+    } finally { this.regenerating = false; }
+  }
+
+  // ----- Assign -----
+  toggleEmployee(id: string): void {
+    if (this.selectedEmployeeIds.has(id)) this.selectedEmployeeIds.delete(id);
+    else this.selectedEmployeeIds.add(id);
+  }
+  allSelected(): boolean {
+    return this.employees.length > 0 && this.selectedEmployeeIds.size === this.employees.length;
+  }
+  toggleAll(): void {
+    if (this.allSelected()) this.selectedEmployeeIds.clear();
+    else this.employees.forEach((e) => this.selectedEmployeeIds.add(e.id!));
+  }
+  isAssignedAlready(employeeId: string, assessmentId: string): boolean {
+    return this.assignments.some((a) => a.employeeId === employeeId && a.assessmentId === assessmentId);
+  }
+  canAssign(): boolean {
+    return !!this.selectedAssessmentId && this.selectedEmployeeIds.size > 0 && !this.assigning;
+  }
+  async assign(): Promise<void> {
+    if (!this.company?.id || !this.canAssign()) return;
+    this.assigning = true;
+    this.assignMessage = '';
+    const uid = this.tokenStorage.getCurrentUserUid()!;
+    const now = new Date();
+    try {
+      const targets = [...this.selectedEmployeeIds].filter((eid) => !this.isAssignedAlready(eid, this.selectedAssessmentId));
+      await Promise.all(targets.map((eid) => this.assignmentRepo.createAssignment({
+        companyId: this.company!.id!,
+        assessmentId: this.selectedAssessmentId,
+        employeeId: eid,
+        assignedBy: uid,
+        status: AssignmentStatus.ASSIGNED,
+        assignedAt: now,
+        completedAt: null,
+        answerId: null,
+      })));
+      const skipped = this.selectedEmployeeIds.size - targets.length;
+      this.assignMessage = `Assigned to ${targets.length} employee${targets.length === 1 ? '' : 's'}.` + (skipped ? ` ${skipped} already had it.` : '');
+      this.selectedEmployeeIds.clear();
+      this.selectedAssessmentId = '';
+      this.assignments = await firstValueFrom(this.assignmentRepo.getAssignmentsByCompany(this.company.id));
+      await this.buildRoster();
+    } catch {
+      this.assignMessage = 'Something went wrong while assigning. Please try again.';
+    } finally {
+      this.assigning = false;
+    }
+  }
+
+  // ----- Roster actions -----
+  viewResult(employeeId: string, assessmentId: string): void {
+    this.router.navigate(['/home/assessment-result', assessmentId], {
+      queryParams: { userId: employeeId, ref: 'admin' },
+    });
+  }
+
+  async unassign(item: RosterItem): Promise<void> {
+    if (!item.assignment.id) return;
+    const ok = typeof window === 'undefined' || window.confirm(`Remove "${item.assessmentTitle}" from this employee?`);
+    if (!ok) return;
+    await this.assignmentRepo.deleteAssignment(item.assignment.id);
+    if (this.company?.id) {
+      this.assignments = await firstValueFrom(this.assignmentRepo.getAssignmentsByCompany(this.company.id));
+      await this.buildRoster();
+    }
+  }
+
+  // ----- Rename company -----
+  startEditName(): void {
+    this.nameDraft = this.company?.name ?? '';
+    this.editingName = true;
+  }
+  cancelEditName(): void {
+    this.editingName = false;
+    this.nameDraft = '';
+  }
+  async saveName(): Promise<void> {
+    const next = this.nameDraft.trim();
+    if (!this.company?.id || !next || next === this.company.name) { this.editingName = false; return; }
+    this.savingName = true;
+    try {
+      await this.companyRepo.updateCompany(this.company.id, { name: next });
+      // Keep the public join-code lookup's company name in sync.
+      if (this.company.joinCode) {
+        await this.companyRepo.setJoinCode(this.company.joinCode, { companyId: this.company.id, companyName: next });
+      }
+      this.company = { ...this.company, name: next };
+      this.editingName = false;
+    } finally {
+      this.savingName = false;
+    }
+  }
+
+  statusLabel(s: AssignmentStatus): string {
+    return s === AssignmentStatus.COMPLETED ? 'Completed'
+      : s === AssignmentStatus.IN_PROGRESS ? 'In progress'
+      : 'Assigned';
+  }
+  statusClass(s: AssignmentStatus): string {
+    return s === AssignmentStatus.COMPLETED ? 'done'
+      : s === AssignmentStatus.IN_PROGRESS ? 'progress'
+      : 'assigned';
+  }
+  fullName(u: IUserModel): string {
+    return `${this.cap(u.firstName)} ${this.cap(u.lastName)}`.trim() || u.email;
+  }
+  private cap(s?: string): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+}

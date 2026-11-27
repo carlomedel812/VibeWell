@@ -59,6 +59,14 @@ export class UserRepository {
     return this.queryUsers(constraints);
   }
 
+  getUsersByCompanyId(companyId: string): Observable<IUserModel[]> {
+    const constraints: QueryConstraint[] = [
+      where('companyId', '==', companyId),
+    ];
+
+    return this.queryUsers(constraints);
+  }
+
   getAllUsers(): Observable<IUserModel[]> {
     return this.firestoreService.getAll<IUserModel>(this.collectionPath);
   }

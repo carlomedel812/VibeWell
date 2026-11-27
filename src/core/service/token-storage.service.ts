@@ -15,6 +15,7 @@ export interface JwtPayload {
   lastName: string;
   profilePictureUrl?: string | null;
   role: string;
+  companyId?: string | null;
   iat?: number;
   exp?: number;
 }
@@ -42,6 +43,7 @@ export class TokenStorageService {
       lastName: user.lastName,
       profilePictureUrl: user.profilePictureUrl ?? null,
       role: user.role,
+      companyId: user.companyId ?? null,
       iat: issuedAt,
       exp: issuedAt + this.resolveExpiresInSeconds(expiresIn),
     };
@@ -72,6 +74,7 @@ export class TokenStorageService {
       lastName: payload.lastName,
       profilePictureUrl: payload.profilePictureUrl ?? null,
       role: payload.role as UserRole,
+      companyId: payload.companyId ?? null,
       isActive: true,
       createdAt: new Date(),
       updatedAt: new Date(),

@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Auth, createUserWithEmailAndPassword } from '@angular/fire/auth';
 import { IonContent, IonIcon, IonSpinner, ViewWillEnter } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
@@ -10,11 +10,17 @@ import {
   lockClosedOutline,
   mailOutline,
   personOutline,
+  businessOutline,
+  keyOutline,
 } from 'ionicons/icons';
 import { firstValueFrom } from 'rxjs';
 import { UserRepository } from '../../core/repository/user-repository';
 import { UserRole } from '../../core/enum/user-role';
 import { TokenStorageService } from '../../core/service/token-storage.service';
+import { CompanyService } from '../../core/service/company.service';
+import { OwnerInviteService } from '../../core/service/owner-invite.service';
+
+type SignupMode = 'personal' | 'owner' | 'employee';
 
 @Component({
   selector: 'app-signup',
@@ -25,12 +31,20 @@ import { TokenStorageService } from '../../core/service/token-storage.service';
 })
 export class SignupComponent implements ViewWillEnter {
   private readonly auth = inject(Auth);
+  private readonly route = inject(ActivatedRoute);
+  private readonly companyService = inject(CompanyService);
+  private readonly ownerInviteService = inject(OwnerInviteService);
+
+  mode: SignupMode = 'personal';
 
   firstName = '';
   lastName = '';
   email = '';
   password = '';
   confirmPassword = '';
+  companyName = '';
+  joinCode = '';
+  inviteCode = '';
 
   showPassword = false;
   showConfirmPassword = false;
@@ -49,11 +63,43 @@ export class SignupComponent implements ViewWillEnter {
       lockClosedOutline,
       eyeOutline,
       eyeOffOutline,
+      businessOutline,
+      keyOutline,
     });
   }
-  
+
   ionViewWillEnter(): void {
     this.clearInputs();
+    this.mode = (this.route.snapshot.data['signupMode'] as SignupMode) ?? 'personal';
+    const code = this.route.snapshot.paramMap.get('code') || this.route.snapshot.queryParamMap.get('code');
+    if (code) {
+      if (this.mode === 'owner') {
+        this.inviteCode = this.ownerInviteService.normalizeCode(code);
+      } else {
+        this.joinCode = this.companyService.normalizeCode(code);
+      }
+    }
+  }
+
+  get headingTitle(): string {
+    return this.mode === 'owner' ? 'Create a Company'
+      : this.mode === 'employee' ? 'Join Your Team'
+      : 'Create Account';
+  }
+  get headingTagline(): string {
+    return this.mode === 'owner' ? 'Set up your company to give tests to your team.'
+      : this.mode === 'employee' ? 'Enter your company join code to get started.'
+      : 'Join OpenKeyID and begin your journey.';
+  }
+  get submitLabel(): string {
+    return this.mode === 'owner' ? 'Create Company'
+      : this.mode === 'employee' ? 'Join & Continue'
+      : 'Create Account';
+  }
+  get brandIcon(): string {
+    return this.mode === 'owner' ? 'business-outline'
+      : this.mode === 'employee' ? 'key-outline'
+      : 'person-outline';
   }
 
   clearInputs(): void {
@@ -62,6 +108,9 @@ export class SignupComponent implements ViewWillEnter {
     this.email = '';
     this.password = '';
     this.confirmPassword = '';
+    this.companyName = '';
+    this.joinCode = '';
+    this.inviteCode = '';
     this.errorMessage = '';
     this.showPassword = false;
     this.showConfirmPassword = false;
@@ -81,17 +130,26 @@ export class SignupComponent implements ViewWillEnter {
       this.errorMessage = 'Please complete all required fields.';
       return;
     }
-
+    if (this.mode === 'owner' && !this.companyName.trim()) {
+      this.errorMessage = 'Please enter your company name.';
+      return;
+    }
+    if (this.mode === 'owner' && !this.ownerInviteService.normalizeCode(this.inviteCode)) {
+      this.errorMessage = 'An invitation code is required to create a company.';
+      return;
+    }
+    if (this.mode === 'employee' && !this.companyService.normalizeCode(this.joinCode)) {
+      this.errorMessage = 'Please enter your company join code.';
+      return;
+    }
     if (this.password.length < 8) {
       this.errorMessage = 'Password must be at least 8 characters.';
       return;
     }
-
     if (this.password !== this.confirmPassword) {
       this.errorMessage = 'Passwords do not match.';
       return;
     }
-
     if (!this.acceptPrivacy) {
       this.errorMessage = 'Please accept the Privacy Policy and Terms of Service.';
       return;
@@ -101,11 +159,45 @@ export class SignupComponent implements ViewWillEnter {
     this.isLoading = true;
 
     try {
+      // For employees, validate the join code BEFORE creating the account (public lookup doc).
+      let employeeCompanyId: string | null = null;
+      if (this.mode === 'employee') {
+        const resolved = await this.companyService.resolveCompanyByJoinCode(this.joinCode);
+        if (!resolved) {
+          this.errorMessage = 'That join code isn\'t valid. Please check with your company owner.';
+          this.isLoading = false;
+          return;
+        }
+        employeeCompanyId = resolved.companyId;
+      }
+
+      // For owners, the invitation must exist and be unused BEFORE creating the account.
+      if (this.mode === 'owner') {
+        const invite = await this.ownerInviteService.resolveUsableInvite(this.inviteCode);
+        if (!invite) {
+          this.errorMessage = 'This invitation is invalid or has already been used. Please request a new invite.';
+          this.isLoading = false;
+          return;
+        }
+      }
+
       const credential = await createUserWithEmailAndPassword(
         this.auth,
         this.email,
         this.password,
       );
+
+      let role = UserRole.USER;
+      let companyId: string | null = null;
+
+      if (this.mode === 'owner') {
+        role = UserRole.OWNER;
+        const company = await this.companyService.createCompanyForOwner(this.companyName, credential.user.uid);
+        companyId = company.id;
+      } else if (this.mode === 'employee') {
+        role = UserRole.USER;
+        companyId = employeeCompanyId;
+      }
 
       const now = new Date();
       await this.userRepository.setUser(credential.user.uid, {
@@ -113,7 +205,8 @@ export class SignupComponent implements ViewWillEnter {
         firstName: this.firstName,
         lastName: this.lastName,
         isActive: true,
-        role: UserRole.USER,
+        role,
+        companyId,
         createdAt: now,
         updatedAt: now,
         acceptedTermsAndPrivacyAgreement: true,
@@ -124,6 +217,13 @@ export class SignupComponent implements ViewWillEnter {
       if (!user) {
         this.errorMessage = 'User profile not found. Please contact support.';
         return;
+      }
+
+      // Mark the invite used only after the owner's profile exists; never let this block a valid signup.
+      if (this.mode === 'owner' && companyId) {
+        try {
+          await this.ownerInviteService.consumeInvite(this.inviteCode, credential.user.uid, this.email, companyId);
+        } catch { /* invite stays active; an admin can revoke it manually */ }
       }
 
       this.tokenStorageService.createToken(credential.user.uid, user);

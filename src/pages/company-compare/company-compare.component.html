@@ -1,0 +1,203 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title class="menu-title">
+      <div class="toolbar-brand">
+        <img src="assets/icon/ic-ogmentorid-logo.png" alt="OpenKeyID" class="toolbar-brand-logo" width="26" height="26" />
+        <span class="toolbar-brand-name">OpenKeyID</span>
+      </div>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="company-compare">
+
+    @if (loading) {
+      <div class="vw-loading-state">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p class="vw-loading-text">Loading…</p>
+      </div>
+    } @else if (loadError) {
+      <div class="vw-empty-state">
+        <h3 class="vw-empty-title">Something went wrong</h3>
+        <p class="vw-empty-text">{{ loadError }}</p>
+      </div>
+    } @else {
+
+      <header class="cc-head">
+        <div class="cc-kicker">Compare Team</div>
+        <h1 class="cc-title">How your team fits together</h1>
+        <p class="cc-sub">Pick a test to see each employee's archetype and the client↔assistant compatibility between everyone who's completed it.</p>
+        <div class="cc-controls">
+          <select class="cc-select" [(ngModel)]="selectedAssessmentId" (ngModelChange)="onAssessmentChange()">
+            <option value="">Choose a completed test…</option>
+            @for (a of assessments; track a.id) {
+              <option [value]="a.id">{{ a.title }}</option>
+            }
+          </select>
+          @if (participants.length > 0) {
+            <button class="cc-export" (click)="exportCsv()"><ion-icon name="download-outline"></ion-icon> Export CSV</button>
+          }
+        </div>
+      </header>
+
+      @if (computing) {
+        <div class="vw-loading-state">
+          <ion-spinner name="crescent"></ion-spinner>
+          <p class="vw-loading-text">Crunching the matches…</p>
+        </div>
+      } @else if (selectedAssessmentId) {
+
+        @if (participants.length === 0) {
+          <div class="cc-empty">No employees have completed this test yet.</div>
+        } @else {
+
+          <!-- Team insights -->
+          <section class="cc-card">
+            <h2 class="cc-h2">Team at a glance</h2>
+            <div class="cc-insights">
+              <div class="cc-balance">
+                <div class="cc-balance-row">
+                  <span class="cc-balance-label">Drivers</span>
+                  <div class="cc-balance-bar"><span class="cc-bar-fill drivers" [style.width.%]="participants.length ? (driverCount / participants.length) * 100 : 0"></span></div>
+                  <span class="cc-balance-num">{{ driverCount }}</span>
+                </div>
+                <div class="cc-balance-row">
+                  <span class="cc-balance-label">Executors</span>
+                  <div class="cc-balance-bar"><span class="cc-bar-fill executors" [style.width.%]="participants.length ? (executorCount / participants.length) * 100 : 0"></span></div>
+                  <span class="cc-balance-num">{{ executorCount }}</span>
+                </div>
+                <p class="cc-balance-hint">A healthy team usually has a mix — drivers set direction, executors deliver and stabilize.</p>
+              </div>
+              <div class="cc-dist">
+                <div class="cc-dist-title">Archetype families</div>
+                @for (f of familyStats; track f.key) {
+                  <div class="cc-dist-row">
+                    <span class="cc-dist-dot" [style.background]="f.color"></span>
+                    <span class="cc-dist-name">{{ f.name }}</span>
+                    <span class="cc-dist-count">{{ f.count }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- Archetype roster -->
+          <section class="cc-card">
+            <h2 class="cc-h2">Archetypes ({{ participants.length }})</h2>
+            <div class="cc-roster">
+              @for (p of participants; track p.employee.id) {
+                <div class="cc-person">
+                  <div class="cc-person-top">
+                    <span class="cc-gem"><img [src]="p.arch.imageUrl | gdriveImg" [alt]="p.arch.name" /></span>
+                    <div>
+                      <div class="cc-person-name">{{ fullName(p.employee) }}</div>
+                      <div class="cc-person-arch">{{ p.arch.name }}</div>
+                      <div class="cc-person-stone">{{ stoneStr(p.arch) }}</div>
+                    </div>
+                  </div>
+                  @if (p.ocean; as ocean) {
+                    <div class="cc-ocean">
+                      @for (t of OCEAN_KEYS; track t.k) {
+                        <div class="cc-ocean-row">
+                          <span class="cc-ocean-k">{{ t.label }}</span>
+                          <div class="cc-ocean-bar"><span class="cc-ocean-fill" [style.width.%]="ocean[t.k]"></span></div>
+                          <span class="cc-ocean-v">{{ ocean[t.k] }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+            @if (pendingNames.length) {
+              <p class="cc-pending">Not completed yet: {{ pendingNames.join(', ') }}</p>
+            }
+          </section>
+
+          <!-- Best teammates (role-fit, focused) -->
+          @if (participants.length >= 2) {
+            <section class="cc-card">
+              <h2 class="cc-h2">Best teammates</h2>
+              <p class="cc-note">Pick a person to see who complements them best as their assistant.</p>
+              <select class="cc-select" [(ngModel)]="focusId">
+                <option value="">Choose a person…</option>
+                @for (p of participants; track p.employee.id) {
+                  <option [value]="p.employee.id">{{ fullName(p.employee) }} — {{ p.arch.name }}</option>
+                }
+              </select>
+              @if (focus) {
+                <div class="cc-ranklist">
+                  @for (r of rankedForFocus; track r.p.employee.id) {
+                    <div class="cc-rank" [ngClass]="'edge-' + r.band">
+                      <span class="cc-gem sm"><img [src]="r.p.arch.imageUrl | gdriveImg" [alt]="r.p.arch.name" /></span>
+                      <div class="cc-rank-main">
+                        <div class="cc-rank-name">{{ fullName(r.p.employee) }}</div>
+                        <div class="cc-rank-reason">{{ r.reason }}</div>
+                      </div>
+                      <span class="cc-badge" [ngClass]="'b-' + r.band">{{ label(r.band) }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+
+          <!-- Compatibility matrix -->
+          @if (participants.length >= 2) {
+            <section class="cc-card">
+              <h2 class="cc-h2">Team compatibility matrix</h2>
+              <p class="cc-note">Read a <b>client</b> down the left and an <b>assistant</b> across the top. Hover a cell for why.</p>
+              <div class="cc-scroll">
+                <table class="cc-matrix">
+                  <thead>
+                    <tr>
+                      <th class="cc-corner">Client ↓ / Assistant →</th>
+                      @for (col of participants; track col.employee.id) {
+                        <th class="cc-colhead">
+                          <span class="cc-gem sm"><img [src]="col.arch.imageUrl | gdriveImg" [alt]="col.arch.name" /></span>
+                          <span class="cc-col-name">{{ fullName(col.employee) }}</span>
+                        </th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of participants; track row.employee.id) {
+                      <tr>
+                        <th class="cc-rowhead">
+                          <span class="cc-gem sm"><img [src]="row.arch.imageUrl | gdriveImg" [alt]="row.arch.name" /></span>
+                          <span class="cc-row-name">{{ fullName(row.employee) }}</span>
+                        </th>
+                        @for (col of participants; track col.employee.id) {
+                          @if (row.employee.id === col.employee.id) {
+                            <td class="cc-cell self"><span>—</span></td>
+                          } @else {
+                            <td class="cc-cell" [ngClass]="cellBand(row, col)" (mouseenter)="setCellReason(row, col)">
+                              <span>{{ cellLabel(row, col) }}</span>
+                            </td>
+                          }
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="cc-legend">
+                <span class="k"><span class="dot" style="background:#34c77b"></span>Ideal</span>
+                <span class="k"><span class="dot" style="background:#5ec8c8"></span>Strong</span>
+                <span class="k"><span class="dot" style="background:#e8a13c"></span>Workable</span>
+                <span class="k"><span class="dot" style="background:#c25a5c"></span>Friction</span>
+              </div>
+              <div class="cc-reasonbox">{{ cellReason || 'Hover a cell to see why that client–assistant pairing lands where it does.' }}</div>
+            </section>
+          } @else {
+            <div class="cc-empty">Need at least 2 employees who've completed this test to compare.</div>
+          }
+        }
+      }
+    }
+  </div>
+</ion-content>

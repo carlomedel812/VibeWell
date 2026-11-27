@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenKeyID — Company Tests</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#0f1320; --surface:#1a2030; --surface2:#202a3c; --line:#2a3346; --ink:#f0f4f8; --muted:#9aa6bd; --faint:#6b7690; --green:#50c878; --amber:#f4d47c; --teal:#5ec8c8; --red:#c25a5c; --serif:'Noto Serif',serif; --sans:'Manrope',system-ui,sans-serif; }
+  *{box-sizing:border-box}
+  html,body{background:#0f1320}
+  body{margin:0;background:radial-gradient(1200px 600px at 72% -12%, #16203a 0%, var(--bg) 55%);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:46px 30px 70px}
+  .kicker{letter-spacing:.22em;text-transform:uppercase;font-size:12px;font-weight:700;color:var(--green)}
+  h1{font-family:var(--serif);font-weight:700;font-size:40px;line-height:1.1;margin:12px 0 10px}
+  .lede{color:var(--muted);font-size:16.5px;max-width:760px;margin:0}
+  .meta{margin-top:16px;display:flex;gap:9px;flex-wrap:wrap}
+  .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px}
+  h2{font-family:var(--serif);font-weight:600;font-size:25px;margin:46px 0 6px}
+  h2 .num{color:var(--green);font-size:13px;font-family:var(--sans);font-weight:700;letter-spacing:.1em;display:block;margin-bottom:5px}
+  .sub{color:var(--muted);max-width:820px;margin:0 0 20px;font-size:15px}
+  p{font-size:15px}
+  b{color:var(--ink)}
+  /* roles */
+  .roles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .role{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px;padding:16px 18px}
+  .role h3{font-family:var(--serif);font-size:19px;margin:0 0 2px}
+  .role .who{font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+  .role ul{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px}
+  .role li{margin:4px 0}
+  /* flow */
+  .flow{display:flex;flex-direction:column;gap:10px}
+  .step{display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .step .n{width:30px;height:30px;border-radius:50%;background:rgba(80,200,120,.16);color:var(--green);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .step h4{margin:0 0 3px;font-size:15.5px}
+  .step p{margin:0;color:var(--muted);font-size:13.5px}
+  .step .who{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .who.admin{background:rgba(94,200,200,.16);color:#9fe4e4}
+  .who.owner{background:rgba(244,212,124,.16);color:#f4d47c}
+  .who.employee{background:rgba(80,200,120,.16);color:#7ff0b6}
+  /* callout */
+  .callout{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:12px;padding:18px 20px}
+  .callout h3{font-family:var(--serif);margin:0 0 8px;font-size:19px}
+  .callout p{margin:6px 0;color:var(--muted);font-size:14.5px}
+  /* panel grid */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .panel h3{font-family:var(--serif);font-size:18px;margin:0 0 8px}
+  .panel p{margin:6px 0;color:var(--muted);font-size:14px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+  .chip.assigned{background:rgba(244,212,124,.16);color:var(--amber)}
+  .chip.progress{background:rgba(94,200,200,.16);color:var(--teal)}
+  .chip.done{background:rgba(80,200,120,.18);color:#7ff0b6}
+  /* mini matrix */
+  .mini{border-collapse:collapse;margin-top:12px;font-size:11px}
+  .mini td,.mini th{border:1px solid var(--line);padding:7px 9px;text-align:center}
+  .mini th{background:var(--surface2);color:var(--muted);font-weight:600}
+  .mini .rh{text-align:left;background:var(--surface2);color:var(--ink);font-weight:600;white-space:nowrap}
+  .mini .ideal{background:rgba(80,200,120,.18);color:#7ff0b6;font-weight:700}
+  .mini .strong{background:rgba(94,200,200,.16);color:#9fe4e4;font-weight:700}
+  .mini .work{background:rgba(244,178,62,.14);color:#f4c878;font-weight:700}
+  .mini .fric{background:rgba(181,72,74,.18);color:#eb9a9c;font-weight:700}
+  .mini .self{background:var(--surface2);color:var(--faint)}
+  /* data table */
+  table.data{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  table.data th{background:var(--surface2);text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:10px 14px}
+  table.data td{border-top:1px solid var(--line);padding:11px 14px;font-size:13.5px;color:var(--muted);vertical-align:top}
+  table.data td b{color:var(--ink)}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:#9fe4e4;background:rgba(94,200,200,.08);padding:1px 6px;border-radius:5px}
+  .status-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .status-item{display:flex;gap:9px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 15px;flex:1 1 280px}
+  .status-item .dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:0 0 auto}
+  .status-item p{margin:0;font-size:13.5px;color:var(--muted)}
+  footer{margin-top:50px;padding-top:22px;border-top:1px solid var(--line);color:var(--faint);font-size:12.5px;line-height:1.6}
+  @media(max-width:720px){ .roles,.cols{grid-template-columns:1fr} }
+  @media print{
+    *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+    html,body{background:#0f1320!important}
+    .wrap{max-width:none;padding:0 4mm}
+    h1{font-size:32px} h2{margin-top:24px;break-after:avoid;break-inside:avoid}
+    .role,.step,.callout,.panel,.status-item,table.data,.mini,.roles,.cols{break-inside:avoid}
+    @page{ size:Letter; margin:13mm }
+  }
+</style></head>
+<body><div class="wrap">
+
+  <header>
+    <div class="kicker">OpenKeyID · Feature Overview</div>
+    <h1>Company Tests</h1>
+    <p class="lede">Turn OpenKeyID into a tool companies use with their own teams: an invited company owner gives personality tests to their employees, tracks who's completed them, and sees how the team fits together — all walled off per company.</p>
+    <div class="meta"><span class="tag">Multi-company</span><span class="tag">Invite-only owners</span><span class="tag">Assign · Track · Compare</span><span class="tag">Built on the existing assessment engine</span></div>
+  </header>
+
+  <section>
+    <h2><span class="num">THE IDEA</span>From one platform to many companies</h2>
+    <p class="sub">OpenKeyID started single-tenant — a platform admin published tests, anyone could take them. Company Tests adds a layer on top: a <b>company</b> has an <b>owner</b> and <b>employees</b>. The owner assigns tests from your catalog, watches progress, and compares results across the team. Each company only ever sees its own people and data. Nothing about taking or scoring a test changed — this is all built on the engine that was already there.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">WHO'S INVOLVED</span>Three roles</h2>
+    <div class="roles">
+      <div class="role" style="--accent:#5ec8c8">
+        <h3>Admin</h3><div class="who">You · the platform</div>
+        <ul><li>Owns the global test catalog</li><li>Issues owner invitations</li><li>Sees everything</li></ul>
+      </div>
+      <div class="role" style="--accent:#f4d47c">
+        <h3>Owner</h3><div class="who">A company owner</div>
+        <ul><li>Creates their company (by invite)</li><li>Invites &amp; manages employees</li><li>Assigns tests, tracks &amp; compares</li></ul>
+      </div>
+      <div class="role" style="--accent:#50c878">
+        <h3>Employee</h3><div class="who">A team member</div>
+        <ul><li>Joins with a company code</li><li>Takes the tests assigned to them</li><li>Sees their own results</li></ul>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px">A person's role and their company both travel inside their login, so the app always knows "owner of company X" without a lookup.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">HOW IT WORKS</span>The flow, end to end</h2>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><div><h4>You approve &amp; invite an owner <span class="who admin">Admin</span></h4><p>From the Owner Invites page you generate a single-use invitation link and send it to the person you're approving. Creating a company is invite-only — it isn't open to the public.</p></div></div>
+      <div class="step"><div class="n">2</div><div><h4>The owner creates their company <span class="who owner">Owner</span></h4><p>They open your invite link, which validates the code, and sign up with their company name. The invite is consumed on use so the link can't be reused.</p></div></div>
+      <div class="step"><div class="n">3</div><div><h4>The owner invites their team <span class="who owner">Owner</span></h4><p>Their dashboard shows a company <b>join code</b> to share. No email setup required.</p></div></div>
+      <div class="step"><div class="n">4</div><div><h4>Employees join <span class="who employee">Employee</span></h4><p>They sign up with the join code and land in the company as employees.</p></div></div>
+      <div class="step"><div class="n">5</div><div><h4>The owner assigns tests <span class="who owner">Owner</span></h4><p>Pick a test from your catalog, choose employees, assign. Already-assigned people are shown so nobody's double-assigned.</p></div></div>
+      <div class="step"><div class="n">6</div><div><h4>Employees take them <span class="who employee">Employee</span></h4><p>Assigned tests appear on their dashboard with an "Assigned to you" tag; they take them the normal way.</p></div></div>
+      <div class="step"><div class="n">7</div><div><h4>The owner tracks &amp; compares <span class="who owner">Owner</span></h4><p>A roster shows each employee's status, and a compatibility matrix shows how the team fits together.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">THE GATE</span>Invite-only owner onboarding</h2>
+    <div class="callout">
+      <h3>Not just anyone can create a company</h3>
+      <p>Becoming an owner requires a <b>platform invitation</b> that only you issue. From the <b>Owner Invites</b> admin page you generate a single-use link, send it to the approved person, and watch whether it's been used — and revoke it if it hasn't. The public "create a company" entry point was removed, so the only way in is a valid invite.</p>
+      <p><b>Employees</b> are different: they still self-join their owner's company with the owner's join code. The gate is specifically on <b>who may create a company</b> in the first place.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">FOR THE OWNER</span>The dashboard &amp; compare</h2>
+    <div class="cols">
+      <div class="panel">
+        <h3>Company dashboard — assign &amp; track</h3>
+        <p>The join code to invite the team, an assign panel, and a <b>roster</b> listing every employee with the tests they were given and a live status — pulled automatically from their answers, so nothing has to be kept in sync by hand.</p>
+        <div class="chips"><span class="chip assigned">Assigned</span><span class="chip progress">In progress</span><span class="chip done">Completed</span></div>
+      </div>
+      <div class="panel">
+        <h3>Compare Team — who fits with whom</h3>
+        <p>Pick a test and see each employee's archetype, plus a <b>compatibility matrix</b>: read one person as the client, another as the assistant, and each cell is rated by the same matching engine behind the Matching Guide.</p>
+        <table class="mini">
+          <tr><th>Client ↓ / Assistant →</th><th>Ana</th><th>Ben</th><th>Cy</th></tr>
+          <tr><td class="rh">Ana</td><td class="self">—</td><td class="ideal">Ideal</td><td class="work">Workable</td></tr>
+          <tr><td class="rh">Ben</td><td class="strong">Strong</td><td class="self">—</td><td class="fric">Friction</td></tr>
+          <tr><td class="rh">Cy</td><td class="ideal">Ideal</td><td class="work">Workable</td><td class="self">—</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">UNDER THE HOOD</span>What's stored</h2>
+    <p class="sub">A handful of new records; everything else reuses the existing model.</p>
+    <table class="data">
+      <tr><th>Record</th><th>What it holds</th></tr>
+      <tr><td><code>companies</code></td><td>A company: name, its owner, and a join code.</td></tr>
+      <tr><td><code>company-codes</code></td><td>A safe public lookup (code → company) so an employee can validate a join code before signing up — revealing only the company name.</td></tr>
+      <tr><td><code>owner-invites</code></td><td>A single-use owner invitation (the code is the key), validated the same safe way before a company is created, and marked used on signup.</td></tr>
+      <tr><td><code>assessment-assignments</code></td><td>"This owner gave this test to this employee" — the link that drives the roster.</td></tr>
+      <tr><td>Each <b>user</b></td><td>Gains a company and (for owners) the OWNER role — the only change to existing data.</td></tr>
+    </table>
+    <p class="sub" style="margin-top:14px">Two design choices keep it robust: employee <b>status is derived</b> from existing answers (never a field to keep in sync), and the <b>matching logic lives in one place</b>, shared by the Compare matrix and the Matching Guide.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">GOING LIVE</span>What's left before it's usable</h2>
+    <div class="status-row">
+      <div class="status-item"><span class="dot" style="background:#50c878"></span><p><b>Built &amp; compiling.</b> All screens and flows are implemented and pass the build.</p></div>
+      <div class="status-item"><span class="dot" style="background:#f4d47c"></span><p><b>Security rules to apply.</b> The four new record types need Firestore rules added in the console before the writes work live.</p></div>
+      <div class="status-item"><span class="dot" style="background:#5ec8c8"></span><p><b>A live run.</b> Verify end-to-end with a real invite → owner → employees who complete a test (creates real accounts).</p></div>
+    </div>
+    <p class="sub" style="margin-top:16px"><b>Already deferred for later:</b> companies building their own custom tests, email invitations, side-by-side score comparison, and ranking employees against a target role.</p>
+  </section>
+
+  <footer>
+    <b>OpenKeyID — Company Tests, feature overview.</b> Invited company owners assign tests from your catalog to their employees, track completion, and compare the team with the archetype matching engine. Built on the existing assessment, outcome, and matching components; owner onboarding is invite-only and single-use. This document describes the feature as implemented and pending a live verification pass.
+  </footer>
+
+</div></body></html>

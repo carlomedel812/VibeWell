@@ -141,3 +141,23 @@
     text-decoration: underline;
   }
 }
+
+.signup-alt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.signup-alt-link {
+  font-family: var(--vibewell-font-body);
+  font-size: 13px;
+  color: #8a9bb0;
+  text-decoration: none;
+
+  &:hover {
+    color: #50c878;
+  }
+}

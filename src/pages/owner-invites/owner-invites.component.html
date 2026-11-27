@@ -1,0 +1,78 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title class="menu-title">
+      <div class="toolbar-brand">
+        <img src="assets/icon/ic-ogmentorid-logo.png" alt="OpenKeyID" class="toolbar-brand-logo" width="26" height="26" />
+        <span class="toolbar-brand-name">OpenKeyID</span>
+      </div>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="owner-invites">
+
+    <header class="oi-head">
+      <div class="oi-kicker">Owner Invitations</div>
+      <h1 class="oi-title">Invite a company owner</h1>
+      <p class="oi-sub">Creating a company is invite-only. Generate a single-use invitation link and send it to the person you're approving — they'll use it to set up their company.</p>
+    </header>
+
+    <section class="oi-card">
+      <h2 class="oi-h2">New invitation</h2>
+      <div class="oi-gen">
+        <input class="oi-input" placeholder="Note (optional) — e.g. Acme Inc. / John" [(ngModel)]="note" />
+        <button class="oi-gen-btn" (click)="generate()" [disabled]="generating">
+          @if (generating) { <ion-spinner name="crescent"></ion-spinner> }
+          @else { <ion-icon name="add-outline"></ion-icon> Generate invite }
+        </button>
+      </div>
+    </section>
+
+    <section class="oi-card">
+      <h2 class="oi-h2">Invitations</h2>
+
+      @if (loading) {
+        <div class="vw-loading-state">
+          <ion-spinner name="crescent"></ion-spinner>
+          <p class="vw-loading-text">Loading…</p>
+        </div>
+      } @else if (loadError) {
+        <p class="oi-muted">{{ loadError }}</p>
+      } @else if (invites.length === 0) {
+        <p class="oi-muted">No invitations yet. Generate one above.</p>
+      } @else {
+        <div class="oi-list">
+          @for (inv of invites; track inv.code) {
+            <div class="oi-row" [class.used]="inv.consumed">
+              <div class="oi-row-main">
+                <div class="oi-code-row">
+                  <span class="oi-code">{{ inv.code }}</span>
+                  <span class="oi-status" [class.done]="inv.consumed">{{ inv.consumed ? 'Used' : 'Active' }}</span>
+                </div>
+                @if (inv.note) { <div class="oi-note">{{ inv.note }}</div> }
+                @if (inv.consumed) {
+                  <div class="oi-used-by">Used by {{ inv.consumedByEmail || 'an owner' }}</div>
+                }
+              </div>
+              <div class="oi-actions">
+                @if (!inv.consumed) {
+                  <button class="oi-icon-btn" (click)="copyLink(inv.code)" title="Copy invite link">
+                    <ion-icon [name]="copiedCode === inv.code ? 'checkmark-outline' : 'link-outline'"></ion-icon>
+                    {{ copiedCode === inv.code ? 'Copied' : 'Copy link' }}
+                  </button>
+                  <button class="oi-icon-btn danger" (click)="revoke(inv)" title="Revoke invite">
+                    <ion-icon name="trash-outline"></ion-icon>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</ion-content>

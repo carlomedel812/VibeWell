@@ -2,10 +2,10 @@
   <div class="signup-wrapper">
     <div class="signup-brand">
       <div class="brand-icon">
-        <ion-icon name="person-outline"></ion-icon>
+        <ion-icon [name]="brandIcon"></ion-icon>
       </div>
-      <h1 class="brand-name">Create Account</h1>
-      <p class="brand-tagline">Join OpenKeyID and begin your journey.</p>
+      <h1 class="brand-name">{{ headingTitle }}</h1>
+      <p class="brand-tagline">{{ headingTagline }}</p>
     </div>
 
     <div class="signup-card">
@@ -16,6 +16,61 @@
       }
 
       <form (ngSubmit)="onSubmit()" #signupForm="ngForm">
+        @if (mode === 'owner') {
+          <div class="field-group">
+            <label class="field-label" for="inviteCode">Invitation Code</label>
+            <div class="field-input-wrap">
+              <ion-icon name="key-outline" class="field-icon"></ion-icon>
+              <input
+                id="inviteCode"
+                type="text"
+                class="field-input"
+                placeholder="Your invitation code"
+                [(ngModel)]="inviteCode"
+                name="inviteCode"
+                autocapitalize="characters"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="companyName">Company Name</label>
+            <div class="field-input-wrap">
+              <ion-icon name="business-outline" class="field-icon"></ion-icon>
+              <input
+                id="companyName"
+                type="text"
+                class="field-input"
+                placeholder="Acme Inc."
+                [(ngModel)]="companyName"
+                name="companyName"
+                autocomplete="organization"
+                required
+              />
+            </div>
+          </div>
+        }
+
+        @if (mode === 'employee') {
+          <div class="field-group">
+            <label class="field-label" for="joinCode">Company Join Code</label>
+            <div class="field-input-wrap">
+              <ion-icon name="key-outline" class="field-icon"></ion-icon>
+              <input
+                id="joinCode"
+                type="text"
+                class="field-input"
+                placeholder="e.g. 7KQ9M4"
+                [(ngModel)]="joinCode"
+                name="joinCode"
+                autocapitalize="characters"
+                required
+              />
+            </div>
+          </div>
+        }
+
         <div class="name-grid">
           <div class="field-group">
             <label class="field-label" for="firstName">First Name</label>
@@ -122,10 +177,19 @@
           @if (isLoading) {
             <ion-spinner name="crescent" class="btn-spinner"></ion-spinner>
           } @else {
-            Create Account
+            {{ submitLabel }}
           }
         </button>
       </form>
+
+      <div class="signup-alt">
+        @if (mode !== 'personal') {
+          <a routerLink="/register" class="signup-alt-link">Just taking a test? Personal sign up</a>
+        }
+        @if (mode !== 'employee') {
+          <a routerLink="/join-company" class="signup-alt-link">Have a join code? Join your team</a>
+        }
+      </div>
     </div>
 
     <p class="signin-prompt">

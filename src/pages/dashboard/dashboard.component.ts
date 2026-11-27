@@ -19,6 +19,7 @@ import { IAssessmentModel } from '../../core/model/assessment-model';
 import { UserRole } from '../../core/enum/user-role';
 import { AssessmentAnswerRepository } from '../../core/repository/assessment-answer-repository';
 import { AssessmentRepository } from '../../core/repository/assessment-repository';
+import { AssessmentAssignmentRepository } from '../../core/repository/assessment-assignment-repository';
 import { DashboardRefreshService } from '../../core/service/dashboard-refresh.service';
 import { TokenStorageService } from '../../core/service/token-storage.service';
 
@@ -60,6 +61,7 @@ export class DashboardComponent implements OnInit {
   availableAssessments: DashboardAssessmentCard[] = [];
   completedAssessments: DashboardAssessmentCard[] = [];
   isAssessmentsLoading = true;
+  private assignedAssessmentIds = new Set<string>();
 
   stats: StatCard[] = [
     { label: 'Total Sessions',  value: '24',   sub: '+3 this week',    icon: 'flash-outline',             trend: 'up'     },
@@ -85,6 +87,7 @@ export class DashboardComponent implements OnInit {
   constructor(
     private readonly assessmentAnswerRepository: AssessmentAnswerRepository,
     private readonly assessmentRepository: AssessmentRepository,
+    private readonly assessmentAssignmentRepository: AssessmentAssignmentRepository,
     private readonly dashboardRefreshService: DashboardRefreshService,
     private readonly tokenStorageService: TokenStorageService,
   ) {
@@ -112,6 +115,10 @@ export class DashboardComponent implements OnInit {
 
   get hasCompletedAssessments(): boolean {
     return this.completedAssessments.length > 0;
+  }
+
+  isAssignedByCompany(assessmentId?: string): boolean {
+    return !!assessmentId && this.assignedAssessmentIds.has(assessmentId);
   }
 
   getAssessmentChipLabel(status: AssessmentProgressState): string {
@@ -162,10 +169,14 @@ export class DashboardComponent implements OnInit {
       answers: userId
         ? this.assessmentAnswerRepository.getAssessmentAnswersByUserId(userId)
         : of([]),
+      assignments: userId
+        ? this.assessmentAssignmentRepository.getAssignmentsByEmployee(userId)
+        : of([]),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ assessments, answers }) => {
+        next: ({ assessments, answers, assignments }) => {
+          this.assignedAssessmentIds = new Set(assignments.map((a) => a.assessmentId));
           const dashboardCards = this.buildAssessmentCards(assessments, answers);
           this.availableAssessments = dashboardCards.filter((card) => card.status !== 'completed');
           this.completedAssessments = dashboardCards.filter((card) => card.status === 'completed');

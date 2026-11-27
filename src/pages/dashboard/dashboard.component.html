@@ -53,6 +53,12 @@
                     <ion-icon [name]="getAssessmentChipIcon(dashboardCard.status)"></ion-icon>
                     {{ getAssessmentChipLabel(dashboardCard.status) }}
                   </span>
+                  @if (isAssignedByCompany(dashboardCard.assessment.id)) {
+                    <span class="assessment-status-chip vw-status-chip completed">
+                      <ion-icon name="people-outline"></ion-icon>
+                      Assigned to you
+                    </span>
+                  }
                 </div>
                 <button class="assessment-go-btn" type="button" [routerLink]="['/home/assessment', dashboardCard.assessment.id]">
                   {{ getAssessmentActionLabel(dashboardCard.status) }}

@@ -1,0 +1,133 @@
+rules_version = '2';
+
+// OpenKeyID (VibeWell) Firestore security rules.
+// Design: authority is keyed on COMPANY OWNERSHIP (companies.ownerUserId == uid),
+// never on a user's self-declared companyId/role — so a forged client value grants nothing.
+// NOTE: review against your existing console rules before deploying, and test in the
+// Rules Playground. Owner onboarding/join remain client-validated; truly server-enforced
+// join would need a Cloud Function (see security notes).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+
+    function userExists(id) { return exists(/databases/$(database)/documents/users/$(id)); }
+    function userData(id) { return get(/databases/$(database)/documents/users/$(id)).data; }
+    function myRole() { return userExists(uid()) ? userData(uid()).role : 'NONE'; }
+    function myCompany() { return userExists(uid()) ? userData(uid()).companyId : null; }
+    function isAdmin() { return signedIn() && myRole() == 'ADMIN'; }
+
+    function companyExists(cid) { return cid != null && exists(/databases/$(database)/documents/companies/$(cid)); }
+    // True only if the signed-in user is the actual owner of that company.
+    function iOwnCompany(cid) {
+      return signedIn() && companyExists(cid)
+        && get(/databases/$(database)/documents/companies/$(cid)).data.ownerUserId == uid();
+    }
+    // True if I own the company the given user belongs to (used for owner → employee reads).
+    function iOwnAnswerer(userId) {
+      return signedIn() && userExists(userId)
+        && userData(userId).companyId != null
+        && iOwnCompany(userData(userId).companyId);
+    }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      // own doc, admin, or the owner of the user's company
+      allow read: if signedIn() && (uid() == userId || isAdmin() || iOwnCompany(resource.data.companyId));
+
+      // Self sign-up: may create only their OWN doc, and never as ADMIN.
+      // Owners must carry a companyId. Admins can create any user doc.
+      allow create: if isAdmin() || (
+        signedIn() && uid() == userId
+        && (request.resource.data.role == 'USER' || request.resource.data.role == 'OWNER')
+        && (request.resource.data.role == 'USER' || request.resource.data.companyId != null)
+      );
+
+      // Admin may change anything. A user may edit their own profile but NOT their own
+      // role or companyId (no self-promotion / company-hopping).
+      allow update: if signedIn() && (
+        isAdmin() || (
+          uid() == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.companyId == resource.data.companyId
+        )
+      );
+
+      // Matches your current rules: no user deletion from the client (not even admin).
+      allow delete: if false;
+    }
+
+    // ---------- companies ----------
+    match /companies/{companyId} {
+      allow read: if signedIn() && (isAdmin() || resource.data.ownerUserId == uid() || myCompany() == companyId);
+      allow create: if signedIn() && request.resource.data.ownerUserId == uid();
+      allow update, delete: if signedIn() && (isAdmin() || resource.data.ownerUserId == uid());
+    }
+
+    // ---------- company join-code lookup (public get for pre-signup validation) ----------
+    match /company-codes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if signedIn() && iOwnCompany(request.resource.data.companyId);
+      allow delete: if signedIn() && (isAdmin() || iOwnCompany(resource.data.companyId));
+    }
+
+    // ---------- owner invitations (public get for pre-signup validation) ----------
+    match /owner-invites/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      // Admin manages; a brand-new owner may flip it from unused -> used during signup only.
+      allow update: if isAdmin() || (
+        signedIn() && resource.data.consumed == false && request.resource.data.consumed == true
+      );
+    }
+
+    // ---------- test assignments ----------
+    match /assessment-assignments/{id} {
+      allow read: if signedIn() && (isAdmin() || resource.data.employeeId == uid() || iOwnCompany(resource.data.companyId));
+      allow create: if signedIn() && (isAdmin() || iOwnCompany(request.resource.data.companyId));
+      allow update, delete: if signedIn() && (isAdmin() || iOwnCompany(resource.data.companyId));
+    }
+
+    // ---------- assessment answers (raw, personal) ----------
+    match /assessment-answers/{id} {
+      allow read: if signedIn() && (resource.data.userId == uid() || isAdmin() || iOwnAnswerer(resource.data.userId));
+      allow create: if signedIn() && (request.resource.data.userId == uid() || isAdmin());
+      allow update: if signedIn() && (resource.data.userId == uid() || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // ---------- generated outcomes ----------
+    // Generated client-side by the taker; contains references + percentiles.
+    // Pragmatic: any signed-in user may read/write. (Tighten later by resolving the
+    // linked answer's owner if stricter isolation is needed.)
+    match /assessment-outcomes/{id} {
+      allow read, create, update: if signedIn();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- denormalized result summaries (archetype + OCEAN snapshot) ----------
+    match /result-summaries/{id} {
+      allow read: if signedIn() && (resource.data.userId == uid() || isAdmin() || iOwnAnswerer(resource.data.userId));
+      allow create, update: if signedIn() && (request.resource.data.userId == uid() || isAdmin() || iOwnAnswerer(request.resource.data.userId));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- global catalog content (read for signed-in, write admin-only) ----------
+    match /assessments/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /assessment-layers/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /trait-list-outcome/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /big-five-outcome/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /trait-list-adjectives/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /big-five-personality-questions/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    // Anything not explicitly matched above is denied (kept from your current rules).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

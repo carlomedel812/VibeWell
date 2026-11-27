@@ -24,6 +24,34 @@ export const routes: Routes = [
       import('../pages/signup/signup.component').then((m) => m.SignupComponent),
   },
   {
+    path: 'register-company',
+    canActivate: [guestGuard],
+    data: { signupMode: 'owner' },
+    loadComponent: () =>
+      import('../pages/signup/signup.component').then((m) => m.SignupComponent),
+  },
+  {
+    path: 'register-company/:code',
+    canActivate: [guestGuard],
+    data: { signupMode: 'owner' },
+    loadComponent: () =>
+      import('../pages/signup/signup.component').then((m) => m.SignupComponent),
+  },
+  {
+    path: 'join-company',
+    canActivate: [guestGuard],
+    data: { signupMode: 'employee' },
+    loadComponent: () =>
+      import('../pages/signup/signup.component').then((m) => m.SignupComponent),
+  },
+  {
+    path: 'join-company/:code',
+    canActivate: [guestGuard],
+    data: { signupMode: 'employee' },
+    loadComponent: () =>
+      import('../pages/signup/signup.component').then((m) => m.SignupComponent),
+  },
+  {
     path: 'forgot-password',
     canActivate: [guestGuard],
     loadComponent: () =>
@@ -35,7 +63,7 @@ export const routes: Routes = [
     path: 'home',
     canActivate: [authGuard],
     canActivateChild: [authChildGuard],
-    data: { roles: [UserRole.ADMIN, UserRole.USER] },
+    data: { roles: [UserRole.ADMIN, UserRole.USER, UserRole.OWNER] },
     loadComponent: () =>
       import('../pages/home/home.component').then((m) => m.HomeComponent),
     children: [
@@ -78,7 +106,7 @@ export const routes: Routes = [
       },
       {
         path: 'assessment-result/:id',
-        data: { roles: [UserRole.ADMIN, UserRole.USER] },
+        data: { roles: [UserRole.ADMIN, UserRole.USER, UserRole.OWNER] },
         loadComponent: () =>
           import('../pages/assessment-result/assessment-result.page').then(
             (m) => m.AssessmentResultPage,
@@ -98,6 +126,30 @@ export const routes: Routes = [
         loadComponent: () =>
           import('../pages/manage-outcomes/manage-outcomes.component').then(
             (m) => m.ManageOutcomesComponent,
+          ),
+      },
+      {
+        path: 'company-dashboard',
+        data: { roles: [UserRole.OWNER] },
+        loadComponent: () =>
+          import('../pages/company-dashboard/company-dashboard.component').then(
+            (m) => m.CompanyDashboardComponent,
+          ),
+      },
+      {
+        path: 'company-compare',
+        data: { roles: [UserRole.OWNER] },
+        loadComponent: () =>
+          import('../pages/company-compare/company-compare.component').then(
+            (m) => m.CompanyCompareComponent,
+          ),
+      },
+      {
+        path: 'owner-invites',
+        data: { roles: [UserRole.ADMIN] },
+        loadComponent: () =>
+          import('../pages/owner-invites/owner-invites.component').then(
+            (m) => m.OwnerInvitesComponent,
           ),
       },
       {

@@ -43,7 +43,8 @@ const hasRoleAccess = (
   }
 
   if (!allowedRoles.includes(currentUser.role)) {
-    return router.createUrlTree(['/home/dashboard']);
+    const home = currentUser.role === UserRole.OWNER ? '/home/company-dashboard' : '/home/dashboard';
+    return router.createUrlTree([home]);
   }
 
   return true;

@@ -26,6 +26,8 @@ import { AssessmentOutcomeGeneratorService } from '../../core/service/assessment
 import { AssessmentPdfService } from '../../core/service/assessment-pdf.service';
 import { MatchingService, ArchLite, Band } from '../../core/service/matching.service';
 import { GdriveImgPipe } from '../../core/utils/gdrive-img.pipe';
+import { ResultSummaryRepository } from '../../core/repository/result-summary-repository';
+import { firstValueFrom } from 'rxjs';
 import { downloadOutline } from 'ionicons/icons';
 
 @Component({
@@ -51,6 +53,7 @@ export class AssessmentResultPage implements OnInit {
   private readonly assessmentPdfService = inject(AssessmentPdfService);
   private readonly userRepository = inject(UserRepository);
   private readonly matchService = inject(MatchingService);
+  private readonly resultSummaryRepository = inject(ResultSummaryRepository);
   readonly AssessmentLayerType = AssessmentLayerType;
   assessmentAnswer: IAssessmentAnswerModel | null = null;
   assessmentOutcome: IAssessmentOutcomeModel | null = null;
@@ -266,6 +269,7 @@ export class AssessmentResultPage implements OnInit {
               }
               this.computeMatches();
               this.isLoading = false;
+              void this.persistResultSummary(assessmentId);
             },
             error: () => {
               this.loadError = 'Failed to load assessment results.';
@@ -273,6 +277,42 @@ export class AssessmentResultPage implements OnInit {
             }
           });
       });
+  }
+
+  /**
+   * Denormalizes a compact result summary (archetype + OCEAN) so the owner dashboard/compare
+   * can load everyone in one query. Best-effort: never throws into the page.
+   */
+  private async persistResultSummary(assessmentId: string | null): Promise<void> {
+    try {
+      const t = this.traitListOutcome;
+      const userId = this.route.snapshot.queryParamMap.get('userId') || this.tokenStorageService.getCurrentUserUid();
+      if (!t?.primaryTrait || !userId || !assessmentId) return;
+
+      const user = await firstValueFrom(this.userRepository.getUserById(userId));
+      const companyId = user?.companyId ?? null;
+
+      const b = this.bigFiveLayerOutcome;
+      const ocean = b ? {
+        o: Math.round(b.opennesPercentile ?? 0),
+        c: Math.round(b.conscientiousnessPercentile ?? 0),
+        e: Math.round(b.extraversionPercentile ?? 0),
+        a: Math.round(b.agreeablenessPercentile ?? 0),
+        n: Math.round(b.neuroticismPercentile ?? 0),
+      } : null;
+
+      await this.resultSummaryRepository.upsert({
+        userId,
+        companyId,
+        assessmentId,
+        archetypeName: t.archetypeName,
+        primaryTrait: t.primaryTrait as unknown as string,
+        secondaryTrait: (t.secondaryTrait as unknown as string) || 'NONE',
+        archetypeImageUrl: t.animalPictureUrl || '',
+        ocean,
+        updatedAt: Date.now(),
+      });
+    } catch { /* non-critical */ }
   }
 
   private fetchLayerOutcomes(): Observable<Record<string, any>> {
