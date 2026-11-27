@@ -45,6 +45,11 @@ export class CompanyRepository {
     return this.firestoreService.getOne<ICompanyModel>(this.collectionPath, companyId);
   }
 
+  /** All companies (admin-only use — the rules restrict broad company reads to admins). */
+  getAllCompanies(): Observable<ICompanyModel[]> {
+    return this.firestoreService.getAll<ICompanyModel>(this.collectionPath);
+  }
+
   getCompaniesByOwner(ownerUserId: string): Observable<ICompanyModel[]> {
     const constraints: QueryConstraint[] = [where('ownerUserId', '==', ownerUserId)];
     return this.firestoreService.getByQuery<ICompanyModel>(this.collectionPath, constraints);

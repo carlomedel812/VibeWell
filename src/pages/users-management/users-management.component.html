@@ -144,6 +144,23 @@
                     </ion-select>
                   </label>
 
+                  <label class="field-group user-control-field">
+                    <span class="field-label">Company</span>
+                    <ion-select
+                      interface="popover"
+                      class="user-role-select"
+                      placeholder="No company"
+                      [(ngModel)]="card.draftCompanyId"
+                      [disabled]="card.isSaving"
+                    >
+                      <ion-select-option [value]="''">No company</ion-select-option>
+                      @for (c of companies; track c.id) {
+                        <ion-select-option [value]="c.id">{{ c.name }}</ion-select-option>
+                      }
+                    </ion-select>
+                    <span class="field-hint">Assigning adds them as an active member of that company.</span>
+                  </label>
+
                   <div class="user-active-field">
                     <span class="field-label">Account Access</span>
                     <label class="user-active-toggle">

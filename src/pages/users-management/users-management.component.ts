@@ -30,13 +30,17 @@ import {
 import { forkJoin, of } from 'rxjs';
 
 import { UserRole } from '../../core/enum/user-role';
+import { MembershipStatus } from '../../core/enum/membership-status';
 import { IUserModel } from '../../core/model/user-model';
+import { ICompanyModel } from '../../core/model/company-model';
 import { IUserPageOptions, UserRepository } from '../../core/repository/user-repository';
+import { CompanyRepository } from '../../core/repository/company-repository';
 
 interface UserManagementCard {
   user: IUserModel;
   draftRole: UserRole;
   draftIsActive: boolean;
+  draftCompanyId: string;
   hasProfileImageError: boolean;
   isExpanded: boolean;
   isSaving: boolean;
@@ -78,6 +82,7 @@ export class UsersManagementComponent implements OnInit {
   readonly pageSize = 6;
 
   userCards: UserManagementCard[] = [];
+  companies: ICompanyModel[] = [];
   isLoading = true;
   loadError: string | null = null;
   searchText = '';
@@ -87,7 +92,10 @@ export class UsersManagementComponent implements OnInit {
   hasNextPage = false;
   private readonly pageCursors = new Map<number, QueryDocumentSnapshot<DocumentData> | null>([[1, null]]);
 
-  constructor(private readonly userRepository: UserRepository) {
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly companyRepository: CompanyRepository,
+  ) {
     addIcons({
       peopleOutline,
       chevronDownOutline,
@@ -101,7 +109,24 @@ export class UsersManagementComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadCompanies();
     this.loadUsersPage(1, true);
+  }
+
+  private loadCompanies(): void {
+    this.companyRepository.getAllCompanies()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (companies) => {
+          this.companies = companies.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        },
+        error: () => { this.companies = []; },
+      });
+  }
+
+  companyName(companyId?: string | null): string {
+    if (!companyId) return 'No company';
+    return this.companies.find((c) => c.id === companyId)?.name ?? 'Unknown company';
   }
 
   toggleCard(card: UserManagementCard): void {
@@ -170,12 +195,15 @@ export class UsersManagementComponent implements OnInit {
   }
 
   hasPendingChanges(card: UserManagementCard): boolean {
-    return card.draftRole !== card.user.role || card.draftIsActive !== card.user.isActive;
+    return card.draftRole !== card.user.role
+      || card.draftIsActive !== card.user.isActive
+      || card.draftCompanyId !== (card.user.companyId ?? '');
   }
 
   resetCard(card: UserManagementCard): void {
     card.draftRole = card.user.role;
     card.draftIsActive = card.user.isActive;
+    card.draftCompanyId = card.user.companyId ?? '';
     card.errorMessage = null;
     card.successMessage = null;
   }
@@ -191,10 +219,16 @@ export class UsersManagementComponent implements OnInit {
 
     try {
       const updatedAt = new Date();
+      const companyChanged = card.draftCompanyId !== (card.user.companyId ?? '');
+      const nextCompanyId = card.draftCompanyId || null;
+      // When attaching to a company, mark them an active member (also un-blocks a removed one);
+      // when detaching, clear the membership state entirely.
+      const nextMembership = nextCompanyId ? MembershipStatus.ACTIVE : null;
 
       await this.userRepository.updateUser(card.user.id, {
         role: card.draftRole,
         isActive: card.draftIsActive,
+        ...(companyChanged ? { companyId: nextCompanyId, membershipStatus: nextMembership } : {}),
         updatedAt,
       });
 
@@ -202,6 +236,7 @@ export class UsersManagementComponent implements OnInit {
         ...card.user,
         role: card.draftRole,
         isActive: card.draftIsActive,
+        ...(companyChanged ? { companyId: nextCompanyId, membershipStatus: nextMembership } : {}),
         updatedAt,
       };
       card.successMessage = 'User updated successfully.';
@@ -271,6 +306,7 @@ export class UsersManagementComponent implements OnInit {
             user,
             draftRole: user.role,
             draftIsActive: user.isActive,
+            draftCompanyId: user.companyId ?? '',
             hasProfileImageError: false,
             isExpanded: false,
             isSaving: false,
