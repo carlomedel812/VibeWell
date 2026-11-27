@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Auth, createUserWithEmailAndPassword } from '@angular/fire/auth';
+import { Auth, createUserWithEmailAndPassword, sendEmailVerification } from '@angular/fire/auth';
 import { IonContent, IonIcon, IonSpinner, ViewWillEnter } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -186,6 +186,9 @@ export class SignupComponent implements ViewWillEnter {
         this.email,
         this.password,
       );
+
+      // Soft email verification: send the link; never block signup if it fails to send.
+      try { await sendEmailVerification(credential.user); } catch { /* non-blocking */ }
 
       let role = UserRole.USER;
       let companyId: string | null = null;

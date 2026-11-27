@@ -22,6 +22,7 @@ import { AssessmentAnswerRepository } from '../../core/repository/assessment-ans
 import { AssessmentAssignmentRepository } from '../../core/repository/assessment-assignment-repository';
 import { CompanyService } from '../../core/service/company.service';
 import { TokenStorageService } from '../../core/service/token-storage.service';
+import { EmailVerifyBannerComponent } from '../shared/email-verify-banner/email-verify-banner.component';
 
 interface RosterItem {
   assignment: IAssessmentAssignmentModel;
@@ -40,6 +41,7 @@ interface RosterRow {
   imports: [
     CommonModule, FormsModule,
     IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
+    EmailVerifyBannerComponent,
   ],
 })
 export class CompanyDashboardComponent implements OnInit {

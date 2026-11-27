@@ -22,6 +22,7 @@ import { AssessmentRepository } from '../../core/repository/assessment-repositor
 import { AssessmentAssignmentRepository } from '../../core/repository/assessment-assignment-repository';
 import { DashboardRefreshService } from '../../core/service/dashboard-refresh.service';
 import { TokenStorageService } from '../../core/service/token-storage.service';
+import { EmailVerifyBannerComponent } from '../shared/email-verify-banner/email-verify-banner.component';
 
 interface StatCard {
   label: string;
@@ -51,7 +52,7 @@ interface DashboardAssessmentCard {
   standalone: true,
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss'],
-  imports: [RouterLink, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonIcon, IonProgressBar, IonSpinner],
+  imports: [RouterLink, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonIcon, IonProgressBar, IonSpinner, EmailVerifyBannerComponent],
 })
 export class DashboardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
