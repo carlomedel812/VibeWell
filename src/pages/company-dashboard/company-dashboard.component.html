@@ -29,7 +29,7 @@
       </div>
     } @else {
 
-      <!-- Header + invite -->
+      <!-- Header -->
       <header class="cd-head">
         <div class="cd-head-main">
           <div class="cd-head-icon"><ion-icon name="business-outline"></ion-icon></div>
@@ -47,59 +47,54 @@
                 <button class="cd-icon-btn" (click)="cancelEditName()" title="Cancel"><ion-icon name="close-outline"></ion-icon></button>
               </div>
             }
-            <p class="cd-sub">Invite your team with the join code, assign tests, and track who's completed them.</p>
+            <p class="cd-sub">Invite your team, assign tests, and track who's completed them.</p>
           </div>
         </div>
-        @if (employees.length > 0) {
-          <div class="cd-invite">
-            <div class="cd-invite-label">Join code</div>
-            <div class="cd-code-row">
-              <span class="cd-code">{{ company?.joinCode }}</span>
-              <button class="cd-icon-btn" (click)="copyCode()" title="Copy code">
-                <ion-icon [name]="codeCopied ? 'checkmark-outline' : 'copy-outline'"></ion-icon>
-              </button>
-              <button class="cd-icon-btn" (click)="regenerateCode()" [disabled]="regenerating" title="Generate a new code">
-                <ion-icon name="refresh-outline"></ion-icon>
-              </button>
-            </div>
-            <div class="cd-invite-hint">Share this code — teammates enter it when they sign up.</div>
-          </div>
-        }
       </header>
 
-      <!-- First-run: get started -->
-      @if (employees.length === 0) {
-        <section class="cd-getstarted">
-          <h2 class="cd-gs-title">Let's get your team started</h2>
-          <p class="cd-gs-sub">Share your join code so teammates can sign up — then assign a test and compare results.</p>
-          <div class="cd-gs-code">
-            <div class="cd-gs-code-box">
-              <div class="cd-gs-code-label">Your join code</div>
-              <span class="cd-gs-code-val">{{ company?.joinCode }}</span>
-            </div>
-            <div class="cd-gs-code-actions">
-              <button class="cd-gs-copy" (click)="copyCode()">
-                <ion-icon [name]="codeCopied ? 'checkmark-outline' : 'copy-outline'"></ion-icon>
-                {{ codeCopied ? 'Copied' : 'Copy code' }}
-              </button>
-              <button class="cd-icon-btn" (click)="regenerateCode()" [disabled]="regenerating" title="Generate a new code">
-                <ion-icon name="refresh-outline"></ion-icon>
-              </button>
-            </div>
+      <!-- Invite employees -->
+      <section class="cd-card">
+        <h2 class="cd-h2">Invite employees</h2>
+        <p class="cd-muted">Generate a single-use invitation link for each person. Each link works once — a forwarded or leaked link can't be reused.</p>
+        <div class="cd-invite-gen">
+          <input class="cd-invite-note" placeholder="Note (optional) — e.g. Jane, Sales" [(ngModel)]="inviteNote" (keyup.enter)="generateInvite()" />
+          <button class="cd-invite-genbtn" [disabled]="generatingInvite" (click)="generateInvite()">
+            @if (generatingInvite) { <ion-spinner name="crescent"></ion-spinner> }
+            @else { <ion-icon name="add-outline"></ion-icon> Generate invite }
+          </button>
+        </div>
+        @if (invites.length === 0) {
+          <p class="cd-muted cd-invite-empty">No invitations yet. Generate one to add your first teammate.</p>
+        } @else {
+          <div class="cd-invite-list">
+            @for (inv of invites; track inv.code) {
+              <div class="cd-invite-row" [class.used]="inv.consumed">
+                <div class="cd-invite-info">
+                  <span class="cd-invite-code">{{ inv.code }}</span>
+                  @if (inv.note) { <span class="cd-invite-rownote">{{ inv.note }}</span> }
+                  <span class="cd-invite-badge" [class.used]="inv.consumed">{{ inv.consumed ? 'Used' : 'Active' }}</span>
+                </div>
+                @if (!inv.consumed) {
+                  <div class="cd-invite-actions">
+                    <button class="cd-icon-btn" (click)="copyInviteLink(inv.code)" title="Copy invite link">
+                      <ion-icon [name]="copiedInviteCode === inv.code ? 'checkmark-outline' : 'link-outline'"></ion-icon>
+                    </button>
+                    <button class="cd-icon-btn danger" (click)="revokeInvite(inv)" title="Revoke invite">
+                      <ion-icon name="trash-outline"></ion-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
           </div>
-          <ol class="cd-gs-steps">
-            <li><span>1</span> Share this code with your team</li>
-            <li><span>2</span> Assign them a test below</li>
-            <li><span>3</span> Compare results in <b>Compare Team</b></li>
-          </ol>
-        </section>
-      }
+        }
+      </section>
 
       <!-- Assign -->
       <section class="cd-card">
         <h2 class="cd-h2">Assign a test</h2>
         @if (employees.length === 0) {
-          <p class="cd-muted">No employees yet. Share your join code above to get your team in.</p>
+          <p class="cd-muted">No employees yet. Invite your team above to get started.</p>
         } @else if (assessments.length === 0) {
           <p class="cd-muted">No tests are available to assign yet.</p>
         } @else {
@@ -142,17 +137,20 @@
       <section class="cd-card">
         <h2 class="cd-h2">Team roster</h2>
         @if (roster.length === 0) {
-          <p class="cd-muted">Your employees will appear here once they join with your code.</p>
+          <p class="cd-muted">Your employees will appear here once they accept an invitation.</p>
         } @else {
           <div class="cd-roster">
             @for (row of roster; track row.employee.id) {
               <div class="cd-row">
                 <div class="cd-emp-cell">
                   <div class="cd-avatar">{{ (row.employee.firstName || row.employee.email).charAt(0).toUpperCase() }}</div>
-                  <div>
+                  <div class="cd-emp-meta">
                     <div class="cd-emp-fullname">{{ fullName(row.employee) }}</div>
                     <div class="cd-emp-email">{{ row.employee.email }}</div>
                   </div>
+                  <button class="cd-member-remove" [disabled]="removingMemberId === row.employee.id" (click)="removeMember(row.employee)" title="Remove from company">
+                    <ion-icon name="person-remove-outline"></ion-icon>
+                  </button>
                 </div>
                 <div class="cd-tests">
                   @if (row.items.length === 0) {

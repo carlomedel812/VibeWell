@@ -47,12 +47,19 @@ service cloud.firestore {
       );
 
       // Admin may change anything. A user may edit their own profile but NOT their own
-      // role or companyId (no self-promotion / company-hopping).
+      // role or companyId (no self-promotion / company-hopping). The owner of the user's
+      // company may change ONLY their membershipStatus (approve/remove a member) — never
+      // their role or companyId.
       allow update: if signedIn() && (
         isAdmin() || (
           uid() == userId
           && request.resource.data.role == resource.data.role
           && request.resource.data.companyId == resource.data.companyId
+        ) || (
+          iOwnCompany(resource.data.companyId)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.companyId == resource.data.companyId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membershipStatus', 'updatedAt'])
         )
       );
 
@@ -84,6 +91,19 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         signedIn() && resource.data.consumed == false && request.resource.data.consumed == true
       );
+    }
+
+    // ---------- employee invitations (public get for pre-signup validation) ----------
+    // Single-use links an owner hands to a specific hire. The owner of the target company
+    // creates/lists/revokes them; a brand-new member may flip unused -> used during signup.
+    match /employee-invites/{code} {
+      allow get: if true;
+      allow list: if signedIn() && (isAdmin() || iOwnCompany(resource.data.companyId));
+      allow create: if signedIn() && (isAdmin() || iOwnCompany(request.resource.data.companyId));
+      allow update: if isAdmin() || (
+        signedIn() && resource.data.consumed == false && request.resource.data.consumed == true
+      );
+      allow delete: if signedIn() && (isAdmin() || iOwnCompany(resource.data.companyId));
     }
 
     // ---------- test assignments ----------

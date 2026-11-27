@@ -9,6 +9,7 @@ import { addIcons } from 'ionicons';
 import { downloadOutline, peopleOutline } from 'ionicons/icons';
 
 import { IUserModel } from '../../core/model/user-model';
+import { MembershipStatus } from '../../core/enum/membership-status';
 import { displayFullName } from '../../core/utils/string.util';
 import { IAssessmentModel } from '../../core/model/assessment-model';
 import {
@@ -103,9 +104,10 @@ export class CompanyCompareComponent implements OnInit {
 
     this.computing = true;
     try {
-      // Include everyone on the company — the owner is a participant too (shown as "You").
+      // Include everyone active on the company — the owner is a participant too (shown as "You").
+      // Removed/blocked members (membershipStatus REJECTED) are excluded.
       const employees = (await firstValueFrom(this.userRepo.getUsersByCompanyId(this.companyId)))
-        .filter((e) => !!e.id);
+        .filter((e) => !!e.id && e.membershipStatus !== MembershipStatus.REJECTED);
 
       // Fast path: load denormalized summaries in ONE query; fall back to the per-employee
       // answer→outcome→archetype chain only for employees who don't have a summary yet.

@@ -54,16 +54,16 @@
 
         @if (mode === 'employee') {
           <div class="field-group">
-            <label class="field-label" for="joinCode">Company Join Code</label>
+            <label class="field-label" for="employeeInviteCode">Invitation Code</label>
             <div class="field-input-wrap">
               <ion-icon name="key-outline" class="field-icon"></ion-icon>
               <input
-                id="joinCode"
+                id="employeeInviteCode"
                 type="text"
                 class="field-input"
-                placeholder="e.g. 7KQ9M4"
-                [(ngModel)]="joinCode"
-                name="joinCode"
+                placeholder="Paste your invitation code"
+                [(ngModel)]="inviteCode"
+                name="employeeInviteCode"
                 autocapitalize="characters"
                 required
               />
@@ -187,7 +187,7 @@
           <a routerLink="/register" class="signup-alt-link">Just taking a test? Personal sign up</a>
         }
         @if (mode !== 'employee') {
-          <a routerLink="/join-company" class="signup-alt-link">Have a join code? Join your team</a>
+          <a routerLink="/join-company" class="signup-alt-link">Have an invitation? Join your team</a>
         }
       </div>
     </div>

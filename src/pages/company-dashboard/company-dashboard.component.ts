@@ -8,20 +8,23 @@ import {
   IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonSpinner, IonIcon,
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline, sparklesOutline, timeOutline } from 'ionicons/icons';
+import { checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline, sparklesOutline, timeOutline, linkOutline, trashOutline, personRemoveOutline } from 'ionicons/icons';
 
 import { ICompanyModel } from '../../core/model/company-model';
 import { IUserModel } from '../../core/model/user-model';
 import { IAssessmentModel } from '../../core/model/assessment-model';
 import { IAssessmentAnswerModel } from '../../core/model/assessment-answer-model';
 import { IAssessmentAssignmentModel } from '../../core/model/assessment-assignment-model';
+import { IEmployeeInviteModel } from '../../core/model/employee-invite-model';
 import { AssignmentStatus } from '../../core/enum/assignment-status';
+import { MembershipStatus } from '../../core/enum/membership-status';
 import { CompanyRepository } from '../../core/repository/company-repository';
 import { UserRepository } from '../../core/repository/user-repository';
 import { AssessmentRepository } from '../../core/repository/assessment-repository';
 import { AssessmentAnswerRepository } from '../../core/repository/assessment-answer-repository';
 import { AssessmentAssignmentRepository } from '../../core/repository/assessment-assignment-repository';
-import { CompanyService } from '../../core/service/company.service';
+import { EmployeeInviteRepository } from '../../core/repository/employee-invite-repository';
+import { EmployeeInviteService } from '../../core/service/employee-invite.service';
 import { TokenStorageService } from '../../core/service/token-storage.service';
 import { EmailVerifyBannerComponent } from '../shared/email-verify-banner/email-verify-banner.component';
 import { displayFullName } from '../../core/utils/string.util';
@@ -58,7 +61,8 @@ export class CompanyDashboardComponent implements OnInit {
   private readonly assessmentRepo = inject(AssessmentRepository);
   private readonly answerRepo = inject(AssessmentAnswerRepository);
   private readonly assignmentRepo = inject(AssessmentAssignmentRepository);
-  private readonly companyService = inject(CompanyService);
+  private readonly inviteRepo = inject(EmployeeInviteRepository);
+  private readonly inviteService = inject(EmployeeInviteService);
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly router = inject(Router);
 
@@ -71,10 +75,15 @@ export class CompanyDashboardComponent implements OnInit {
   roster: RosterRow[] = [];
   myTests: SelfTestCard[] = [];
 
+  // employee invites
+  invites: IEmployeeInviteModel[] = [];
+  inviteNote = '';
+  generatingInvite = false;
+  copiedInviteCode = '';
+  removingMemberId = '';
+
   loading = true;
   loadError = '';
-  codeCopied = false;
-  regenerating = false;
 
   // assign panel
   selectedAssessmentId = '';
@@ -88,7 +97,7 @@ export class CompanyDashboardComponent implements OnInit {
   savingName = false;
 
   constructor() {
-    addIcons({ copyOutline, refreshOutline, checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline, sparklesOutline, timeOutline });
+    addIcons({ checkmarkOutline, addOutline, closeOutline, createOutline, openOutline, businessOutline, sparklesOutline, timeOutline, linkOutline, trashOutline, personRemoveOutline });
   }
 
   ngOnInit(): void {
@@ -106,19 +115,18 @@ export class CompanyDashboardComponent implements OnInit {
       this.company = companies[0] ?? null;
       if (!this.company?.id) { this.loadError = 'No company found for this owner.'; this.loading = false; return; }
 
-      const [employees, assessments, assignments, myAnswers] = await Promise.all([
+      const [employees, assessments, assignments, myAnswers, invites] = await Promise.all([
         firstValueFrom(this.userRepo.getUsersByCompanyId(this.company.id)),
         firstValueFrom(this.assessmentRepo.getEnabledAssessments()),
         firstValueFrom(this.assignmentRepo.getAssignmentsByCompany(this.company.id)),
         firstValueFrom(this.answerRepo.getAssessmentAnswersByUserId(uid)),
+        firstValueFrom(this.inviteRepo.getInvitesByCompany(this.company.id)),
       ]);
 
-      // employees only (exclude the owner themselves — the owner takes tests via "Your tests")
-      this.employees = employees
-        .filter((e) => e.id !== uid)
-        .sort((a, b) => (a.firstName || '').localeCompare(b.firstName || ''));
+      this.employees = this.activeMembers(employees, uid);
       this.assessments = assessments;
       this.assignments = assignments;
+      this.invites = this.sortInvites(invites);
       this.buildMyTests(myAnswers);
 
       await this.buildRoster();
@@ -176,18 +184,78 @@ export class CompanyDashboardComponent implements OnInit {
     return s === 'completed' ? 'Completed' : s === 'resume' ? 'In progress' : 'Not started';
   }
 
-  // ----- Join code -----
-  async copyCode(): Promise<void> {
-    if (!this.company?.joinCode) return;
-    try { await navigator.clipboard.writeText(this.company.joinCode); this.codeCopied = true; setTimeout(() => (this.codeCopied = false), 1800); } catch { /* ignore */ }
+  // ----- Membership helpers -----
+  /** Company members minus the owner and anyone removed/blocked. */
+  private activeMembers(users: IUserModel[], ownerUid: string): IUserModel[] {
+    return users
+      .filter((e) => e.id !== ownerUid && e.membershipStatus !== MembershipStatus.REJECTED)
+      .sort((a, b) => (a.firstName || '').localeCompare(b.firstName || ''));
   }
-  async regenerateCode(): Promise<void> {
+
+  // ----- Employee invites -----
+  private sortInvites(invites: IEmployeeInviteModel[]): IEmployeeInviteModel[] {
+    return [...invites].sort((a, b) => this.inviteTs(b) - this.inviteTs(a));
+  }
+  private inviteTs(invite: IEmployeeInviteModel): number {
+    const v = (invite as { createdAt?: unknown }).createdAt;
+    if (v instanceof Date) return v.getTime();
+    if (typeof v === 'number') return v;
+    if (v && typeof (v as { toMillis?: () => number }).toMillis === 'function') return (v as { toMillis: () => number }).toMillis();
+    if (v && typeof (v as { seconds?: number }).seconds === 'number') return (v as { seconds: number }).seconds * 1000;
+    return 0;
+  }
+
+  async generateInvite(): Promise<void> {
     if (!this.company?.id) return;
-    this.regenerating = true;
+    this.generatingInvite = true;
     try {
-      const next = await this.companyService.regenerateJoinCode(this.company.id, this.company.name, this.company.joinCode);
-      this.company = { ...this.company, joinCode: next };
-    } finally { this.regenerating = false; }
+      const uid = this.tokenStorage.getCurrentUserUid();
+      const email = this.tokenStorage.decodeToken()?.email ?? null;
+      if (!uid) return;
+      await this.inviteService.generateInvite(this.company.id, this.company.name, uid, email, this.inviteNote);
+      this.inviteNote = '';
+      this.invites = this.sortInvites(await firstValueFrom(this.inviteRepo.getInvitesByCompany(this.company.id)));
+    } finally {
+      this.generatingInvite = false;
+    }
+  }
+
+  inviteLink(code: string): string {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/join-company/${code}`;
+  }
+
+  async copyInviteLink(code: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.inviteLink(code));
+      this.copiedInviteCode = code;
+      setTimeout(() => { if (this.copiedInviteCode === code) this.copiedInviteCode = ''; }, 1800);
+    } catch { /* ignore */ }
+  }
+
+  async revokeInvite(invite: IEmployeeInviteModel): Promise<void> {
+    if (invite.consumed || !invite.code || !this.company?.id) return;
+    await this.inviteRepo.deleteInvite(invite.code);
+    this.invites = this.sortInvites(await firstValueFrom(this.inviteRepo.getInvitesByCompany(this.company.id)));
+  }
+
+  // ----- Remove a member (blocks + hides them) -----
+  async removeMember(employee: IUserModel): Promise<void> {
+    if (!employee.id || !this.company?.id) return;
+    const ok = typeof window === 'undefined' || window.confirm(
+      `Remove ${this.fullName(employee)} from your company? They'll be blocked and hidden from your roster and comparisons.`,
+    );
+    if (!ok) return;
+    const uid = this.tokenStorage.getCurrentUserUid();
+    this.removingMemberId = employee.id;
+    try {
+      await this.userRepo.updateUser(employee.id, { membershipStatus: MembershipStatus.REJECTED });
+      const users = await firstValueFrom(this.userRepo.getUsersByCompanyId(this.company.id));
+      this.employees = this.activeMembers(users, uid ?? '');
+      await this.buildRoster();
+    } finally {
+      this.removingMemberId = '';
+    }
   }
 
   // ----- Assign -----

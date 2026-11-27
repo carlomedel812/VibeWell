@@ -16,9 +16,11 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { UserRepository } from '../../core/repository/user-repository';
 import { UserRole } from '../../core/enum/user-role';
+import { MembershipStatus } from '../../core/enum/membership-status';
 import { TokenStorageService } from '../../core/service/token-storage.service';
 import { CompanyService } from '../../core/service/company.service';
 import { OwnerInviteService } from '../../core/service/owner-invite.service';
+import { EmployeeInviteService } from '../../core/service/employee-invite.service';
 
 type SignupMode = 'personal' | 'owner' | 'employee';
 
@@ -34,6 +36,7 @@ export class SignupComponent implements ViewWillEnter {
   private readonly route = inject(ActivatedRoute);
   private readonly companyService = inject(CompanyService);
   private readonly ownerInviteService = inject(OwnerInviteService);
+  private readonly employeeInviteService = inject(EmployeeInviteService);
 
   mode: SignupMode = 'personal';
 
@@ -43,7 +46,6 @@ export class SignupComponent implements ViewWillEnter {
   password = '';
   confirmPassword = '';
   companyName = '';
-  joinCode = '';
   inviteCode = '';
 
   showPassword = false;
@@ -75,8 +77,8 @@ export class SignupComponent implements ViewWillEnter {
     if (code) {
       if (this.mode === 'owner') {
         this.inviteCode = this.ownerInviteService.normalizeCode(code);
-      } else {
-        this.joinCode = this.companyService.normalizeCode(code);
+      } else if (this.mode === 'employee') {
+        this.inviteCode = this.employeeInviteService.normalizeCode(code);
       }
     }
   }
@@ -88,7 +90,7 @@ export class SignupComponent implements ViewWillEnter {
   }
   get headingTagline(): string {
     return this.mode === 'owner' ? 'Set up your company to give tests to your team.'
-      : this.mode === 'employee' ? 'Enter your company join code to get started.'
+      : this.mode === 'employee' ? 'Enter your invitation code to join your team.'
       : 'Join OpenKeyID and begin your journey.';
   }
   get submitLabel(): string {
@@ -109,7 +111,6 @@ export class SignupComponent implements ViewWillEnter {
     this.password = '';
     this.confirmPassword = '';
     this.companyName = '';
-    this.joinCode = '';
     this.inviteCode = '';
     this.errorMessage = '';
     this.showPassword = false;
@@ -138,8 +139,8 @@ export class SignupComponent implements ViewWillEnter {
       this.errorMessage = 'An invitation code is required to create a company.';
       return;
     }
-    if (this.mode === 'employee' && !this.companyService.normalizeCode(this.joinCode)) {
-      this.errorMessage = 'Please enter your company join code.';
+    if (this.mode === 'employee' && !this.employeeInviteService.normalizeCode(this.inviteCode)) {
+      this.errorMessage = 'An invitation code is required to join a company.';
       return;
     }
     if (this.password.length < 8) {
@@ -159,16 +160,16 @@ export class SignupComponent implements ViewWillEnter {
     this.isLoading = true;
 
     try {
-      // For employees, validate the join code BEFORE creating the account (public lookup doc).
+      // For employees, validate the single-use invitation BEFORE creating the account (public lookup doc).
       let employeeCompanyId: string | null = null;
       if (this.mode === 'employee') {
-        const resolved = await this.companyService.resolveCompanyByJoinCode(this.joinCode);
-        if (!resolved) {
-          this.errorMessage = 'That join code isn\'t valid. Please check with your company owner.';
+        const invite = await this.employeeInviteService.resolveUsableInvite(this.inviteCode);
+        if (!invite) {
+          this.errorMessage = 'This invitation is invalid or has already been used. Please ask your company for a new one.';
           this.isLoading = false;
           return;
         }
-        employeeCompanyId = resolved.companyId;
+        employeeCompanyId = invite.companyId;
       }
 
       // For owners, the invitation must exist and be unused BEFORE creating the account.
@@ -210,6 +211,7 @@ export class SignupComponent implements ViewWillEnter {
         isActive: true,
         role,
         companyId,
+        membershipStatus: this.mode === 'employee' ? MembershipStatus.ACTIVE : null,
         createdAt: now,
         updatedAt: now,
         acceptedTermsAndPrivacyAgreement: true,
@@ -222,11 +224,15 @@ export class SignupComponent implements ViewWillEnter {
         return;
       }
 
-      // Mark the invite used only after the owner's profile exists; never let this block a valid signup.
+      // Mark the invite used only after the profile exists; never let this block a valid signup.
       if (this.mode === 'owner' && companyId) {
         try {
           await this.ownerInviteService.consumeInvite(this.inviteCode, credential.user.uid, this.email, companyId);
         } catch { /* invite stays active; an admin can revoke it manually */ }
+      } else if (this.mode === 'employee') {
+        try {
+          await this.employeeInviteService.consumeInvite(this.inviteCode, credential.user.uid, this.email);
+        } catch { /* invite stays active; the owner can revoke it manually */ }
       }
 
       this.tokenStorageService.createToken(credential.user.uid, user);
