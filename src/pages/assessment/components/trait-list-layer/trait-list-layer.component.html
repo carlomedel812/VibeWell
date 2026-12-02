@@ -47,18 +47,21 @@
         }
       </div>
 
-      <!-- Word board (all words, bounded + scrollable) -->
+      <!-- Word board (all words, alphabetical with letter dividers, bounded + scrollable) -->
       <div class="trait-board" [class.full]="selectionTarget > 0 && selectedTraitCount >= selectionTarget">
-        @for (option of filteredOptions; track option.id) {
-          <button
-            type="button"
-            class="trait-chip"
-            [class.selected]="isTraitSelected(option)"
-            [disabled]="!canSelectMore(option)"
-            (click)="toggleTraitSelection(option)"
-          >
-            {{ option.adjective }}
-          </button>
+        @for (group of groupedOptions; track group.letter) {
+          <div class="trait-letter">{{ group.letter }}</div>
+          @for (option of group.options; track option.id) {
+            <button
+              type="button"
+              class="trait-chip"
+              [class.selected]="isTraitSelected(option)"
+              [disabled]="!canSelectMore(option)"
+              (click)="toggleTraitSelection(option)"
+            >
+              {{ option.adjective }}
+            </button>
+          }
         }
         @if (filteredOptions.length === 0) {
           <span class="trait-board-empty">No words match that search.</span>

@@ -79,6 +79,21 @@ export class TraitListLayerComponent implements OnChanges {
     return this.traitListOptions.filter((o) => this.isTraitSelected(o));
   }
 
+  /** Board words grouped by first letter, for the A / B / C scan dividers. (filteredOptions is already alphabetical.) */
+  get groupedOptions(): { letter: string; options: ITraitListAdjectiveModel[] }[] {
+    const groups: { letter: string; options: ITraitListAdjectiveModel[] }[] = [];
+    let current: { letter: string; options: ITraitListAdjectiveModel[] } | null = null;
+    for (const option of this.filteredOptions) {
+      const letter = (option.adjective || '#').charAt(0).toUpperCase();
+      if (!current || current.letter !== letter) {
+        current = { letter, options: [] };
+        groups.push(current);
+      }
+      current.options.push(option);
+    }
+    return groups;
+  }
+
   /** Selection progress as a percentage of the target, for the progress bar. */
   get progressPercent(): number {
     if (this.selectionTarget <= 0) return 0;
@@ -161,7 +176,7 @@ export class TraitListLayerComponent implements OnChanges {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (options) => {
-          this.traitListOptions = this.orderAllInterleaved(options);
+          this.traitListOptions = this.orderAllAlphabetical(options);
           this.applyInitialSelections();
           this.isLoading = false;
         },
@@ -175,43 +190,27 @@ export class TraitListLayerComponent implements OnChanges {
   }
 
   /**
-   * Show ALL adjectives in a STABLE, deterministic order (no per-session random sampling — a
-   * random menu made results unreproducible across takes). Words are grouped by attribute,
-   * sorted within each group, then round-robin interleaved so traits aren't visibly clustered
-   * and no trait labels are implied. Duplicate words (a few adjectives are cross-loaded under
-   * two attributes) are shown once, keeping the first occurrence, so the board has no visible
-   * repeats. The order is identical on every take.
+   * Show ALL adjectives in a STABLE, ALPHABETICAL order (no per-session random sampling — a
+   * random menu made results unreproducible across takes). Alphabetical gives the eye a familiar
+   * scan order, so the full list reads as an orderly word list rather than a busy cloud, while
+   * staying unlabeled (no trait grouping implied). A few adjectives are cross-loaded under two
+   * attributes; they're shown once, keeping a deterministic first copy. Identical on every take.
    */
-  private orderAllInterleaved(options: ITraitListAdjectiveModel[]): ITraitListAdjectiveModel[] {
-    const grouped = new Map<string, ITraitListAdjectiveModel[]>();
-    for (const option of options) {
-      const key = option.attribute ?? 'NONE';
-      if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key)!.push(option);
-    }
-
-    const groups = [...grouped.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([, arr]) => arr.slice().sort((x, y) => (x.adjective || '').localeCompare(y.adjective || '')));
+  private orderAllAlphabetical(options: ITraitListAdjectiveModel[]): ITraitListAdjectiveModel[] {
+    const sorted = options.slice().sort((a, b) =>
+      (a.adjective || '').localeCompare(b.adjective || '')
+      || (a.attribute || '').localeCompare(b.attribute || '')
+      || (a.id || '').localeCompare(b.id || ''),
+    );
 
     const seen = new Set<string>();
     const result: ITraitListAdjectiveModel[] = [];
-    let index = 0;
-    let added = true;
-    while (added) {
-      added = false;
-      for (const group of groups) {
-        if (index < group.length) {
-          added = true;
-          const option = group[index];
-          const word = (option.adjective || '').toLowerCase();
-          if (!seen.has(word)) {
-            seen.add(word);
-            result.push(option);
-          }
-        }
+    for (const option of sorted) {
+      const word = (option.adjective || '').toLowerCase();
+      if (!seen.has(word)) {
+        seen.add(word);
+        result.push(option);
       }
-      index++;
     }
     return result;
   }
