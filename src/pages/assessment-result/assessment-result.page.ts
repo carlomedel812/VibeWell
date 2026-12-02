@@ -89,12 +89,12 @@ export class AssessmentResultPage implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       ).subscribe(user => {
         const userName = user ? buildName(user.firstName, user.lastName) : undefined;
-        this.assessmentPdfService.generate(this.traitListOutcome, this.bigFiveOutcome, this.bigFiveLayerOutcome, userName);
+        this.assessmentPdfService.generate(this.traitListOutcome, this.bigFiveOutcome, this.bigFiveLayerOutcome, userName, this.traitListLayerOutcome);
       });
     } else {
       const tokenUser = this.tokenStorageService.decodeToken();
       const userName = tokenUser ? buildName(tokenUser.firstName, tokenUser.lastName) : undefined;
-      this.assessmentPdfService.generate(this.traitListOutcome, this.bigFiveOutcome, this.bigFiveLayerOutcome, userName);
+      this.assessmentPdfService.generate(this.traitListOutcome, this.bigFiveOutcome, this.bigFiveLayerOutcome, userName, this.traitListLayerOutcome);
     }
   }
 

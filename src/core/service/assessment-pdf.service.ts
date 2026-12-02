@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import jsPDF from 'jspdf';
 import { ITraitListOutcomesModel } from '../model/trait-list-outcomes-model';
 import { IBigFivePersonalityTraitOutcomeModel } from '../model/big-five-outcomes-model';
-import { IBigFivePersonalityTraitOutcomeModel as IBigFiveLayerOutcome } from '../model/assessment-outcome-model';
+import { IBigFivePersonalityTraitOutcomeModel as IBigFiveLayerOutcome, ITraitListOutcomeModel as ITraitListLayerOutcome } from '../model/assessment-outcome-model';
 
 // ─── Palette ────────────────────────────────────────────────────────────────
 const C = {
@@ -33,7 +33,8 @@ export class AssessmentPdfService {
     traitList: ITraitListOutcomesModel | null,
     bigFive: IBigFivePersonalityTraitOutcomeModel | null,
     bigFiveLayer: IBigFiveLayerOutcome | null,
-    userName?: string
+    userName?: string,
+    traitListLayer?: ITraitListLayerOutcome | null
   ): Promise<void> {
     const logoBase64 = await this.loadImageAsBase64('assets/images/10XVA-logo.png').catch(() => null);
 
@@ -41,7 +42,7 @@ export class AssessmentPdfService {
     let y = 0;
 
     y = this.drawCover(doc, userName, logoBase64);
-    y = this.drawLayer1(doc, traitList, y);
+    y = this.drawLayer1(doc, traitList, y, traitListLayer);
 
     doc.addPage();
     y = this.drawLayer2(doc, bigFive, bigFiveLayer, 14);
@@ -90,7 +91,17 @@ export class AssessmentPdfService {
   }
 
   // ─── Layer 1: Professional Mask ────────────────────────────────────────────
-  private drawLayer1(doc: jsPDF, outcome: ITraitListOutcomesModel | null, startY: number): number {
+  /** The two closely-scored traits to name in a blend note, formatted for display. */
+  private blendTraitLabels(scores?: Record<string, number> | null): string[] {
+    if (!scores) return [];
+    return Object.entries(scores)
+      .filter(([key, value]) => key !== 'NONE' && value > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([key]) => key.toLowerCase().split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
+  }
+
+  private drawLayer1(doc: jsPDF, outcome: ITraitListOutcomesModel | null, startY: number, layer?: ITraitListLayerOutcome | null): number {
     if (!outcome) return startY;
     let y = startY;
 
@@ -124,6 +135,21 @@ export class AssessmentPdfService {
     const summaryLines = doc.splitTextToSize(outcome.executiveSummary ?? '', CONTENT_W - 16);
     doc.text(summaryLines.slice(0, 2), MARGIN + 10, y + 24);
     y += 40;
+
+    // ── Blend note (only when the archetype is a balanced blend)
+    if (layer?.isBlend) {
+      const labels = this.blendTraitLabels(layer.traitScores);
+      const note = labels.length >= 2
+        ? `Balanced blend — your top traits (${labels[0]} and ${labels[1]}) scored closely, so this profile reflects a mix rather than one dominant type.`
+        : `Balanced profile — your strongest traits scored closely, so this reflects a blend rather than one dominant type.`;
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(...C.greenDark);
+      const noteLines = doc.splitTextToSize(note, CONTENT_W - 4);
+      y = this.ensureSpace(doc, y, noteLines.length * 4 + 4);
+      doc.text(noteLines, MARGIN, y);
+      y += noteLines.length * 4 + 4;
+    }
 
     // ── Strengths & Blind Spots (two columns)
     y = this.ensureSpace(doc, y, 10);
@@ -650,3 +676,4 @@ export class AssessmentPdfService {
     return map[score?.toLowerCase()] ?? 50;
   }
 }
+
