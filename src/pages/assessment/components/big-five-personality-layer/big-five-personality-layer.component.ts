@@ -164,12 +164,11 @@ export class BigFivePersonalityLayerComponent implements OnChanges {
           const rest = questions.filter((q) => !q.id || !answeredIds.has(q.id));
           this.shuffleArray(rest);
 
-          const maxQuestions = this.config?.maxQuestionsToShow;
-          const remaining = maxQuestions && maxQuestions > 0
-            ? Math.max(0, maxQuestions - pinned.length)
-            : rest.length;
-
-          this.questions = [...pinned, ...rest.slice(0, remaining)];
+          // Always show ALL questions. The percentile formula assumes the full, fixed item set per
+          // trait, so showing a random subset would miscalibrate scores AND make results
+          // unreproducible across takes. Order stays randomized (it never affects scoring, which
+          // sums per trait) to reduce response-set bias.
+          this.questions = [...pinned, ...rest];
 
           this.applyInitialSelections();
           this.isLoading = false;

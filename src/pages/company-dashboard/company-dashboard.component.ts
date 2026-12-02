@@ -340,10 +340,6 @@ export class CompanyDashboardComponent implements OnInit {
     this.savingName = true;
     try {
       await this.companyRepo.updateCompany(this.company.id, { name: next });
-      // Keep the public join-code lookup's company name in sync.
-      if (this.company.joinCode) {
-        await this.companyRepo.setJoinCode(this.company.joinCode, { companyId: this.company.id, companyName: next });
-      }
       this.company = { ...this.company, name: next };
       this.editingName = false;
     } finally {
