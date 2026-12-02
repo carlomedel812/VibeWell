@@ -1,4 +1,5 @@
 import { Component, DestroyRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
@@ -18,7 +19,7 @@ type AssessmentLayerRecord = IAssessmentLayerModel & { id?: string };
   standalone: true,
   templateUrl: './trait-list-layer.component.html',
   styleUrls: ['./trait-list-layer.component.scss'],
-  imports: [IonIcon, IonSpinner],
+  imports: [IonIcon, IonSpinner, FormsModule],
 })
 export class TraitListLayerComponent implements OnChanges {
   private readonly destroyRef = inject(DestroyRef);
@@ -34,6 +35,7 @@ export class TraitListLayerComponent implements OnChanges {
   selectedTraitIds = new Set<string>();
   isLoading = false;
   loadError = '';
+  searchText = '';
   private userHasInteracted = false;
 
   constructor(private readonly traitListAdjectiveRepository: TraitListAdjectiveRepository) {
@@ -63,6 +65,24 @@ export class TraitListLayerComponent implements OnChanges {
   get displayLayerNumber(): number {
     const parsedLayer = Number(this.layer?.layer);
     return Number.isFinite(parsedLayer) && parsedLayer > 0 ? parsedLayer : 1;
+  }
+
+  /** Words shown on the board, filtered by the search box (case-insensitive substring). */
+  get filteredOptions(): ITraitListAdjectiveModel[] {
+    const q = this.searchText.trim().toLowerCase();
+    if (!q) return this.traitListOptions;
+    return this.traitListOptions.filter((o) => (o.adjective || '').toLowerCase().includes(q));
+  }
+
+  /** Currently-selected words, for the selection tray. */
+  get selectedOptions(): ITraitListAdjectiveModel[] {
+    return this.traitListOptions.filter((o) => this.isTraitSelected(o));
+  }
+
+  /** Selection progress as a percentage of the target, for the progress bar. */
+  get progressPercent(): number {
+    if (this.selectionTarget <= 0) return 0;
+    return Math.min(100, Math.round((this.selectedTraitCount / this.selectionTarget) * 100));
   }
 
   canSelectMore(option: ITraitListAdjectiveModel): boolean {
@@ -141,7 +161,7 @@ export class TraitListLayerComponent implements OnChanges {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (options) => {
-          this.traitListOptions = this.samplePerAttribute(options, this.config?.maxTraitPerAttribute ?? 4);
+          this.traitListOptions = this.orderAllInterleaved(options);
           this.applyInitialSelections();
           this.isLoading = false;
         },
@@ -154,45 +174,46 @@ export class TraitListLayerComponent implements OnChanges {
       });
   }
 
-  private samplePerAttribute(options: ITraitListAdjectiveModel[], countPerAttribute: number): ITraitListAdjectiveModel[] {
-    // Collect keys of previously selected traits so they're always included
-    const initialKeys = new Set(
-      this.initialSelectedTraits.map((t) => this.getOptionKey(t)).filter(Boolean),
-    );
-
+  /**
+   * Show ALL adjectives in a STABLE, deterministic order (no per-session random sampling — a
+   * random menu made results unreproducible across takes). Words are grouped by attribute,
+   * sorted within each group, then round-robin interleaved so traits aren't visibly clustered
+   * and no trait labels are implied. Duplicate words (a few adjectives are cross-loaded under
+   * two attributes) are shown once, keeping the first occurrence, so the board has no visible
+   * repeats. The order is identical on every take.
+   */
+  private orderAllInterleaved(options: ITraitListAdjectiveModel[]): ITraitListAdjectiveModel[] {
     const grouped = new Map<string, ITraitListAdjectiveModel[]>();
-
     for (const option of options) {
       const key = option.attribute ?? 'NONE';
-      if (!grouped.has(key)) {
-        grouped.set(key, []);
-      }
+      if (!grouped.has(key)) grouped.set(key, []);
       grouped.get(key)!.push(option);
     }
 
-    const sampled: ITraitListAdjectiveModel[] = [];
+    const groups = [...grouped.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([, arr]) => arr.slice().sort((x, y) => (x.adjective || '').localeCompare(y.adjective || '')));
 
-    for (const group of grouped.values()) {
-      // Separate previously selected traits from the rest
-      const pinned = group.filter((o) => initialKeys.has(this.getOptionKey(o)));
-      const rest = group.filter((o) => !initialKeys.has(this.getOptionKey(o)));
-
-      this.shuffleArray(rest);
-
-      // Always include pinned, fill remaining slots from shuffled rest
-      const remaining = Math.max(0, countPerAttribute - pinned.length);
-      sampled.push(...pinned, ...rest.slice(0, remaining));
+    const seen = new Set<string>();
+    const result: ITraitListAdjectiveModel[] = [];
+    let index = 0;
+    let added = true;
+    while (added) {
+      added = false;
+      for (const group of groups) {
+        if (index < group.length) {
+          added = true;
+          const option = group[index];
+          const word = (option.adjective || '').toLowerCase();
+          if (!seen.has(word)) {
+            seen.add(word);
+            result.push(option);
+          }
+        }
+      }
+      index++;
     }
-
-    this.shuffleArray(sampled);
-    return sampled;
-  }
-
-  private shuffleArray<T>(array: T[]): void {
-    for (let i = array.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [array[i], array[j]] = [array[j], array[i]];
-    }
+    return result;
   }
 
   private applyInitialSelections(): void {

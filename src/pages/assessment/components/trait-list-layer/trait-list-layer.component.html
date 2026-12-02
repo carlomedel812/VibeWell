@@ -20,8 +20,36 @@
     </div>
   } @else {
     <div class="trait-list-card">
-      <div class="trait-grid">
-        @for (option of traitListOptions; track option.adjective) {
+      <!-- Search -->
+      <div class="trait-search">
+        <ion-icon name="search-outline" class="trait-search-icon" aria-hidden="true"></ion-icon>
+        <input
+          class="trait-search-input"
+          type="text"
+          [(ngModel)]="searchText"
+          placeholder="Search a word"
+          aria-label="Search words"
+        />
+      </div>
+
+      <!-- Selection tray -->
+      <div class="trait-tray-label">Your selections</div>
+      <div class="trait-tray">
+        @if (selectedTraitCount === 0) {
+          <span class="trait-tray-empty">No words picked yet.</span>
+        } @else {
+          @for (option of selectedOptions; track option.id) {
+            <button type="button" class="trait-tray-chip" (click)="toggleTraitSelection(option)">
+              {{ option.adjective }}
+              <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+            </button>
+          }
+        }
+      </div>
+
+      <!-- Word board (all words, bounded + scrollable) -->
+      <div class="trait-board" [class.full]="selectionTarget > 0 && selectedTraitCount >= selectionTarget">
+        @for (option of filteredOptions; track option.id) {
           <button
             type="button"
             class="trait-chip"
@@ -32,15 +60,22 @@
             {{ option.adjective }}
           </button>
         }
+        @if (filteredOptions.length === 0) {
+          <span class="trait-board-empty">No words match that search.</span>
+        }
       </div>
 
+      <!-- Progress -->
       <div class="trait-list-footer">
+        <div class="trait-progress-track">
+          <div class="trait-progress-fill" [style.width.%]="progressPercent"></div>
+        </div>
         <div class="trait-count-pill">
           <span class="trait-count-value">{{ selectedTraitCount }}</span>
           @if (selectionTarget > 0) {
             <span class="trait-count-divider">/</span>
             <span class="trait-count-target">{{ selectionTarget }}</span>
-            <span class="trait-count-desc">selection made. Discover your instincts profile. </span>
+            <span class="trait-count-desc">selected</span>
             <div class="tooltip-container">
               <ion-icon name="information-circle-outline" class="info-icon" color="primary"></ion-icon>
               <div class="tooltip-text">
