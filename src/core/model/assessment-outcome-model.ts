@@ -16,6 +16,10 @@ export interface ILayerOutcomeModel {
 
 export interface ITraitListOutcomeModel {
     traitListOutcomeId: string;
+    /** Full attribute score vector — the stable continuous signal behind the archetype (for display/comparison). */
+    traitScores?: Record<string, number>;
+    /** True when the archetype is a blend (no clearly-separated secondary, or a balanced top pair). */
+    isBlend?: boolean;
 }
 
 export interface IBigFivePersonalityTraitOutcomeModel {

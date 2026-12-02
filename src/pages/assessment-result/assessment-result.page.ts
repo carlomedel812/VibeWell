@@ -58,6 +58,7 @@ export class AssessmentResultPage implements OnInit {
   assessmentAnswer: IAssessmentAnswerModel | null = null;
   assessmentOutcome: IAssessmentOutcomeModel | null = null;
   traitListOutcome: ITraitListOutcomesModel | null = null;
+  traitListLayerOutcome: ITraitListLayerOutcome | null = null;
   bigFiveOutcome: IBigFivePersonalityTraitOutcomeModel | null = null;
   bigFiveLayerOutcome: IBigFiveLayerOutcome | null = null;
   isLoading = true;
@@ -326,6 +327,7 @@ export class AssessmentResultPage implements OnInit {
     for (const layer of layerOutcomes) {
       if (layer.layerType === AssessmentLayerType.TRAIT_LIST) {
         const traitOutcome = layer.outcome as ITraitListLayerOutcome;
+        this.traitListLayerOutcome = traitOutcome;
         if (traitOutcome.traitListOutcomeId) {
           console.log("fetching trait list outcome with id: " + traitOutcome.traitListOutcomeId);
           fetches['traitList'] = this.traitListOutcomeRepository.getTraitListOutcomeById(traitOutcome.traitListOutcomeId);

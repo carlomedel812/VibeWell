@@ -74,7 +74,11 @@ export class AssessmentOutcomeGeneratorService {
                     layerId: layerAnswer.layerId,
                     layerOrder: index,
                     layerType: layerAnswer.type,
-                    outcome: { traitListOutcomeId: traitListOutcome?.id ?? '' },
+                    outcome: {
+                        traitListOutcomeId: traitListOutcome?.id ?? '',
+                        traitScores: topTraits.scores,
+                        isBlend: topTraits.isBlend,
+                    },
                 };
                 assessmentOutcome!.layerOutcomes.push(layerOutcome);
             } else {

@@ -21,33 +21,51 @@ function computeTraitListScores(selectedTraits: ITraitListAdjectiveModel[]): Tra
   return scores;
 }
 
-function getTopTraitAttributes(scores: TraitScoreMap): { primary: TraitAttribute; secondary: TraitAttribute } {
-  const sorted = Object.entries(scores)
-    .filter(([key]) => key !== TraitAttribute.NONE)
-    .sort((a, b) => b[1] - a[1]);
+/**
+ * A secondary (and primary) trait is only committed when it beats the next-ranked attribute by
+ * at least this many points. Within the margin the ranking is a statistical tie and would flip on
+ * a trivially different answer set, so we return a "blend" instead of an arbitrary pick.
+ * Tune this as the adjective weighting is calibrated: higher = stricter (more blends, fewer flips).
+ */
+export const TRAIT_SECONDARY_MARGIN = 1;
 
-  const topScore = sorted[0]?.[1] ?? 0;
-
-  if (topScore === 4) {
-    const rest = sorted.slice(1).map(([, score]) => score).filter(s => s > 0);
-    const isAllOnes = rest.length === 6 && rest.every(s => s === 1);
-    const isAllTwos = rest.length === 3 && rest.every(s => s === 2);
-
-    if (isAllOnes || isAllTwos) {
-      return {
-        primary: sorted[0][0] as TraitAttribute,
-        secondary: TraitAttribute.NONE,
-      };
-    }
-  }
-
-  return {
-    primary: sorted[0]?.[0] as TraitAttribute ?? TraitAttribute.NONE,
-    secondary: sorted[1]?.[0] as TraitAttribute ?? TraitAttribute.NONE,
-  };
+export interface TopTraitResult {
+  /** Highest-scoring attribute (the archetype's primary). */
+  primary: TraitAttribute;
+  /** Second attribute — NONE when it isn't clearly ahead of the third (a single-trait blend). */
+  secondary: TraitAttribute;
+  /**
+   * True when the archetype isn't cleanly separated: either the secondary ties the third
+   * (no clear secondary) or the top two are within the margin (a balanced pair). Surface this
+   * to present "a blend of X and Y" / "primarily X" rather than a falsely precise single archetype.
+   */
+  isBlend: boolean;
+  /** Full attribute score vector — the stable, continuous signal underneath the categorical archetype. */
+  scores: TraitScoreMap;
 }
 
-export function computeTopTraitAttributes(selectedTraits: ITraitListAdjectiveModel[]): { primary: TraitAttribute; secondary: TraitAttribute } {
+function getTopTraitAttributes(scores: TraitScoreMap): TopTraitResult {
+  const ranked = Object.entries(scores)
+    .filter(([key]) => key !== TraitAttribute.NONE)
+    .map(([attr, score]) => ({ attr: attr as TraitAttribute, score }))
+    // Score descending; ties broken deterministically by attribute name (documented, not enum order).
+    .sort((a, b) => b.score - a.score || a.attr.localeCompare(b.attr));
+
+  const s1 = ranked[0]?.score ?? 0;
+  const s2 = ranked[1]?.score ?? 0;
+  const s3 = ranked[2]?.score ?? 0;
+
+  const primary = ranked[0]?.attr ?? TraitAttribute.NONE;
+  // Secondary only when it clearly clears the third attribute; otherwise it's an arbitrary tie.
+  const hasClearSecondary = s2 > 0 && (s2 - s3) >= TRAIT_SECONDARY_MARGIN;
+  const secondary = hasClearSecondary ? ranked[1].attr : TraitAttribute.NONE;
+  // Flag a blend when there's no clear secondary, or the top two are too close to order confidently.
+  const isBlend = !hasClearSecondary || (s1 - s2) < TRAIT_SECONDARY_MARGIN;
+
+  return { primary, secondary, isBlend, scores };
+}
+
+export function computeTopTraitAttributes(selectedTraits: ITraitListAdjectiveModel[]): TopTraitResult {
   const scores = computeTraitListScores(selectedTraits);
   return getTopTraitAttributes(scores);
 }

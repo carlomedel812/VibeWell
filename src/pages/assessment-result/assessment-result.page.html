@@ -46,7 +46,9 @@
     <div [id]="'layer-' + i">
       <ng-container [ngSwitch]="layer.layerType">
         <app-trait-list-outcome *ngSwitchCase="AssessmentLayerType.TRAIT_LIST"
-          [outcome]="traitListOutcome">
+          [outcome]="traitListOutcome"
+          [isBlend]="traitListLayerOutcome?.isBlend"
+          [traitScores]="traitListLayerOutcome?.traitScores">
         </app-trait-list-outcome>
         <app-big-trait-outcome *ngSwitchCase="AssessmentLayerType.BIG_FIVE_PERSONALITY_TRAIT"
           [outcome]="bigFiveOutcome"

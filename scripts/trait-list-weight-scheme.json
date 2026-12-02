@@ -1,0 +1,33 @@
+{
+  "description": "3-tier scoringWeight scheme for the trait-list adjective catalog (collection: trait-list-adjectives). Replaces the flat weight of 1 on every adjective. Goal: give defining adjectives more pull so attribute scores separate and the archetype stops being decided by near-ties. Pairs with the TRAIT_SECONDARY_MARGIN rule in src/core/utils/trait-score.util.ts.",
+  "weights": { "strong": 3, "moderate": 2, "mild": 1 },
+  "secondaryMargin": 1,
+  "guidance": "Strong (3): distinctive, hard-to-over-claim markers. Moderate (2): solid but more commonly shared. Mild (1): generic/socially-desirable words almost everyone ticks (these are what flatten scores into ties).",
+  "tiers": {
+    "ABSTRACTION":        { "3": ["Abstract","Conceptual","Philosophical","Theoretical","Visionary"], "2": ["Future-oriented","Idealistic","Imaginative","Innovative","Original","Strategic","Unconventional"], "1": ["Broad-minded","Creative","Intuitive","Perceptive"] },
+    "CONSISTENCY":        { "3": ["Deliberate","Even-tempered","Serene","Unhurried"], "2": ["Composed","Consistent","Enduring","Methodical","Patient","Persistent","Stable","Steady"], "1": ["Calm","Relaxed","Tolerant"] },
+    "EMOTIONAL_RESONANCE":{ "3": ["Attuned","Empathetic","Sentimental","Soulful","Vulnerable"], "2": ["Devoted","Expressive","Passionate","Reflective","Responsive","Sensitive"], "1": ["Appreciative","Intuitive","Perceptive","Sincere"] },
+    "INFLUENCE":          { "3": ["Authoritative","Command","Dominant","Forceful"], "2": ["Assertive","Bold","Competitive","Decisive","Direct","Self-assured","Strong-willed"], "1": ["Ambitious","Independent","Risk-taker","Venturesome"] },
+    "INTENSITY":          { "3": ["Driving","Intense","Restless","Urgent"], "2": ["Competitive","Determined","Dynamic","Forceful","High-energy","Impatient","Spirited","Vigorous"], "1": ["Active","Eager","Quick"] },
+    "PRECISION":          { "3": ["Exact","Meticulous","Perfectionist","Rigorous"], "2": ["Accurate","Detailed","Disciplined","Methodical","Organized","Systematic","Thorough"], "1": ["Careful","Fact-oriented","Formal","Objective"] },
+    "PROSOCIAL":          { "3": ["Altruistic","Compassionate","Forgiving","Generous"], "2": ["Considerate","Cooperative","Gentle","Inclusive","Supportive","Sympathetic"], "1": ["Gracious","Helpful","Kind","Loyal","Trustworthy","Warm"] },
+    "SOCIABILITY":        { "3": ["Charming","Eloquent","Gregarious","Magnetic"], "2": ["Animated","Convincing","Enthusiastic","Expressive","Lively","Outgoing","Persuasive"], "1": ["Approachable","Friendly","Social","Talkative"] }
+  },
+  "duplicateDocIdsToDelete": [
+    "zVlHGRZK6PZoQqXqUdCP",
+    "lQ0zjUGzHVnOZt6F6bm6",
+    "pg1S0YEAukYqFx8JW63l",
+    "vO1GRbJxoMdRhDi4Fx5G",
+    "v3NYkUML9jXDAe4VGXFI"
+  ],
+  "duplicateNote": "These are the EXTRA copies (one each) of INFLUENCE adjectives that appear twice: Direct, Assertive, Bold, Decisive, Forceful. Deleting them leaves one canonical copy each.",
+  "crossLoadedAdjectives": [
+    { "adjective": "Expressive",  "attributes": ["EMOTIONAL_RESONANCE", "SOCIABILITY"] },
+    { "adjective": "Competitive", "attributes": ["INFLUENCE", "INTENSITY"] },
+    { "adjective": "Methodical",  "attributes": ["PRECISION", "CONSISTENCY"] },
+    { "adjective": "Forceful",    "attributes": ["INFLUENCE", "INTENSITY"] },
+    { "adjective": "Intuitive",   "attributes": ["EMOTIONAL_RESONANCE", "ABSTRACTION"] },
+    { "adjective": "Perceptive",  "attributes": ["EMOTIONAL_RESONANCE", "ABSTRACTION"] }
+  ],
+  "crossLoadNote": "Each of these words exists as a separate doc under TWO attributes, so picking it sends an ambiguous signal. This scheme keeps both copies but weights each in its own attribute context. A cleaner (optional) fix is to give each word a single home trait and delete the other copy — a content decision left for review."
+}

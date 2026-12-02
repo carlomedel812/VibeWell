@@ -28,6 +28,15 @@
       <div class="hero-info">
         <h2 class="archetype-name">{{ outcome.archetypeName | uppercase }}</h2>
         <p class="archetype-traits">(Primary: {{ outcome.primaryAnimal }} &nbsp;|&nbsp; Secondary: {{ outcome.secondaryAnimal }})</p>
+        <div class="blend-note" *ngIf="isBlend">
+          <ion-icon name="shuffle"></ion-icon>
+          <span *ngIf="blendTraitLabels.length >= 2; else blendGeneric">
+            Balanced blend — your top traits (<b>{{ blendTraitLabels[0] }}</b> and <b>{{ blendTraitLabels[1] }}</b>) scored closely, so this profile reflects a mix rather than one dominant type.
+          </span>
+          <ng-template #blendGeneric>
+            Balanced profile — your strongest traits scored closely, so this reflects a blend rather than one dominant type.
+          </ng-template>
+        </div>
         <p class="archetype-description">{{ outcome.executiveSummary }}</p>
       </div>
     </div>

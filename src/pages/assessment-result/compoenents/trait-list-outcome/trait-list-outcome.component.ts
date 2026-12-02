@@ -2,7 +2,7 @@ import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { shieldCheckmark, checkmarkCircle, warning, business, construct, people, flash, personCircle } from 'ionicons/icons';
+import { shieldCheckmark, checkmarkCircle, warning, business, construct, people, flash, personCircle, shuffle } from 'ionicons/icons';
 import { ITraitListOutcomesModel } from '../../../../core/model/trait-list-outcomes-model';
 import { GdriveImgPipe } from '../../../../core/utils/gdrive-img.pipe';
 
@@ -16,6 +16,10 @@ import { GdriveImgPipe } from '../../../../core/utils/gdrive-img.pipe';
 })
 export class TraitListOutcomeComponent implements OnChanges {
   @Input() outcome: ITraitListOutcomesModel | null = null;
+  /** True when the archetype is a balanced blend (top traits scored closely) rather than a sharply-defined type. */
+  @Input() isBlend: boolean | null | undefined = null;
+  /** Full attribute score vector, used to name the closely-matched traits behind a blend. */
+  @Input() traitScores: Record<string, number> | null | undefined = null;
 
   imageLoading = true;
   dynamicsCards: { icon: string; tag: string; title: string; value: string }[] = [];
@@ -28,7 +32,17 @@ export class TraitListOutcomeComponent implements OnChanges {
   };
 
   constructor() {
-    addIcons({ shieldCheckmark, checkmarkCircle, warning, business, construct, people, flash, personCircle });
+    addIcons({ shieldCheckmark, checkmarkCircle, warning, business, construct, people, flash, personCircle, shuffle });
+  }
+
+  /** The closely-scored traits (top 2) to name in the blend note, formatted for display. */
+  get blendTraitLabels(): string[] {
+    if (!this.traitScores) return [];
+    return Object.entries(this.traitScores)
+      .filter(([key, value]) => key !== 'NONE' && value > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([key]) => key.toLowerCase().split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
   }
 
   ngOnChanges(changes: SimpleChanges): void {
